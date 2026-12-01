@@ -267,15 +267,17 @@ func TestWebVTTParseDuration(t *testing.T) {
 }
 
 func TestWebVTTMissingEndTimeBoundary(t *testing.T) {
+	// A line whose time boundaries cannot be parsed is not a time boundaries
+	// line: it is regular text and does not start a cue
 	testData := `WEBVTT
 
 1
 00:00:01.000 -->
 Some subtitle text`
 
-	_, err := astisub.ReadFromWebVTT(strings.NewReader(testData))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "missing webvtt end time boundary")
+	s, err := astisub.ReadFromWebVTT(strings.NewReader(testData))
+	require.NoError(t, err)
+	require.Len(t, s.Items, 0)
 }
 
 func TestWebVTTColorToTTML(t *testing.T) {
@@ -560,4 +562,22 @@ func TestWebVTTUnescapesAllEntities(t *testing.T) {
 	err = s.WriteToSRT(b)
 	assert.NoError(t, err)
 	assert.Contains(t, b.String(), ">> It's café\n")
+}
+
+func TestWebVTTSkipsCueWithMalformedTiming(t *testing.T) {
+	for name, timing := range map[string]string{
+		"garbage start": "x00:00:00.000 --> 00:00:01.000",
+		"garbage end":   "00:00:00.000 --> 00:00:0x.000",
+	} {
+		t.Run(name, func(t *testing.T) {
+			vtt := "WEBVTT\n\n1\n" + timing + "\nbad\nstill bad\n\n2\n00:00:01.000 --> 00:00:02.000\ngood\n"
+			s, err := astisub.ReadFromWebVTT(strings.NewReader(vtt))
+			assert.NoError(t, err)
+			if assert.Len(t, s.Items, 1) {
+				assert.Equal(t, 2, s.Items[0].Index)
+				assert.Equal(t, time.Second, s.Items[0].StartAt)
+				assert.Equal(t, "good", s.Items[0].String())
+			}
+		})
+	}
 }

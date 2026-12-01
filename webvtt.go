@@ -144,6 +144,34 @@ func parseWebVTTTimestampMap(line string) (timestampMap *WebVTTTimestampMap, err
 	return
 }
 
+// parseTimeBoundariesLineWebVTT parses a line holding time boundaries. ok is false
+// when the line is not a valid time boundaries line (e.g. a malformed timing line
+// or the cue text "A --> B"), in which case it is not the start of a cue.
+func parseTimeBoundariesLineWebVTT(line string) (startAt, endAt time.Duration, ok bool) {
+	// Split on the separator
+	left := strings.Split(line, webvttTimeBoundariesSeparator)
+	if len(left) < 2 {
+		return
+	}
+
+	// Split on space to get the end time, the remaining is the cue settings
+	right := strings.Fields(left[1])
+	if len(right) == 0 {
+		return
+	}
+
+	// Parse time boundaries
+	var err error
+	if startAt, err = parseDurationWebVTT(left[0]); err != nil {
+		return
+	}
+	if endAt, err = parseDurationWebVTT(right[0]); err != nil {
+		return
+	}
+	ok = true
+	return
+}
+
 // ReadFromWebVTT parses a .vtt content
 // TODO Tags (u, i, b)
 // TODO Class
@@ -191,16 +219,15 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 		// block, so the guarded cases below skip themselves while inCue.
 		inCue := blockName == webvttBlockNameText
 
-		switch {
 		// Comment
-		case strings.HasPrefix(line, "NOTE ") && !inCue:
+		if strings.HasPrefix(line, "NOTE ") && !inCue {
 			blockName = webvttBlockNameComment
 			comments = append(comments, strings.TrimPrefix(line, "NOTE "))
-		// Empty line
-		case len(line) == 0:
+		} else if len(line) == 0 {
+			// Empty line
 			// A line of only spaces before a cue's text does not end the cue: YouTube's captions start with one
 			if inCue && len(scanner.Text()) > 0 && len(item.Lines) == 0 {
-				break
+				continue
 			}
 
 			// If we were parsing a REGION block, finalize it
@@ -222,13 +249,13 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 			// Reset WebVTTTags
 			sa.WebVTTTags = []WebVTTTag{}
 
-		// New REGION block format (W3C spec compliant)
-		case line == "REGION" && !inCue:
+		} else if line == "REGION" && !inCue {
+			// New REGION block format (W3C spec compliant)
 			blockName = webvttBlockNameRegion
 			currentRegion = &Region{InlineStyle: &StyleAttributes{}}
 
-		// Old Region: format (backward compatibility)
-		case strings.HasPrefix(line, "Region: ") && !inCue:
+		} else if strings.HasPrefix(line, "Region: ") && !inCue {
+			// Old Region: format (backward compatibility)
 			// Add region styles
 			var r = &Region{InlineStyle: &StyleAttributes{}}
 			for _, part := range strings.Split(strings.TrimPrefix(line, "Region: "), " ") {
@@ -262,8 +289,8 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 
 			// Add region
 			o.Regions[r.ID] = r
-		// Style
-		case strings.HasPrefix(line, "STYLE") && !inCue:
+		} else if strings.HasPrefix(line, "STYLE") && !inCue {
+			// Style
 			blockName = webvttBlockNameStyle
 
 			if _, ok := o.Styles[webvttDefaultStyleID]; !ok {
@@ -274,16 +301,18 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 				}
 			}
 
-		// Time boundaries
-		case strings.Contains(line, webvttTimeBoundariesSeparator):
+		} else if startAt, endAt, ok := parseTimeBoundariesLineWebVTT(line); ok {
+			// Time boundaries
 			// Set block name
 			blockName = webvttBlockNameText
 
 			// Init new item
 			item = &Item{
 				Comments:    comments,
+				EndAt:       endAt,
 				Index:       index,
 				InlineStyle: &StyleAttributes{},
+				StartAt:     startAt,
 			}
 
 			// Reset index
@@ -294,20 +323,6 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 
 			// Split line on space to get remaining of time data
 			var right = strings.Fields(left[1])
-			if len(right) == 0 {
-				err = fmt.Errorf("astisub: line %d: missing webvtt end time boundary", lineNum)
-				return
-			}
-
-			// Parse time boundaries
-			if item.StartAt, err = parseDurationWebVTT(left[0]); err != nil {
-				err = fmt.Errorf("astisub: line %d: parsing webvtt duration %s failed: %w", lineNum, left[0], err)
-				return
-			}
-			if item.EndAt, err = parseDurationWebVTT(right[0]); err != nil {
-				err = fmt.Errorf("astisub: line %d: parsing webvtt duration %s failed: %w", lineNum, right[0], err)
-				return
-			}
 
 			// Parse style
 			if len(right) > 1 {
@@ -354,7 +369,7 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 			// Append item
 			o.Items = append(o.Items, item)
 
-		case strings.HasPrefix(line, webvttTimestampMapHeader) && !inCue:
+		} else if strings.HasPrefix(line, webvttTimestampMapHeader) && !inCue {
 			if len(item.Lines) > 0 {
 				err = errors.New("astisub: found timestamp map after processing subtitle items")
 				return
@@ -371,8 +386,8 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 			}
 			o.Metadata.WebVTTTimestampMap = timestampMap
 
-		// Text
-		default:
+		} else {
+			// Text
 			// Switch on block name
 			switch blockName {
 			case webvttBlockNameComment:
