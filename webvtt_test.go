@@ -561,3 +561,21 @@ func TestWebVTTUnescapesAllEntities(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Contains(t, b.String(), ">> It's café\n")
 }
+
+func TestWebVTTSkipsCueWithMalformedTiming(t *testing.T) {
+	for name, timing := range map[string]string{
+		"garbage start": "x00:00:00.000 --> 00:00:01.000",
+		"garbage end":   "00:00:00.000 --> 00:00:0x.000",
+	} {
+		t.Run(name, func(t *testing.T) {
+			vtt := "WEBVTT\n\n1\n" + timing + "\nbad\nstill bad\n\n2\n00:00:01.000 --> 00:00:02.000\ngood\n"
+			s, err := astisub.ReadFromWebVTT(strings.NewReader(vtt))
+			assert.NoError(t, err)
+			if assert.Len(t, s.Items, 1) {
+				assert.Equal(t, 2, s.Items[0].Index)
+				assert.Equal(t, time.Second, s.Items[0].StartAt)
+				assert.Equal(t, "good", s.Items[0].String())
+			}
+		})
+	}
+}

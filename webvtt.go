@@ -22,6 +22,7 @@ const (
 	webvttBlockNameComment        = "comment"
 	webvttBlockNameRegion         = "region"
 	webvttBlockNameStyle          = "style"
+	webvttBlockNameSkip           = "skip"
 	webvttBlockNameText           = "text"
 	webvttDefaultStyleID          = "astisub-webvtt-default-style-id"
 	webvttTimeBoundariesSeparator = "-->"
@@ -276,37 +277,47 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 
 		// Time boundaries
 		case strings.Contains(line, webvttTimeBoundariesSeparator):
-			// Set block name
-			blockName = webvttBlockNameText
-
-			// Init new item
-			item = &Item{
-				Comments:    comments,
-				Index:       index,
-				InlineStyle: &StyleAttributes{},
-			}
-
-			// Reset index
+			// Reset index and comments, they belong to this block even if it ends up being skipped
+			var itemIndex = index
+			var itemComments = comments
 			index = 0
+			comments = []string{}
 
 			// Split line on time boundaries
 			var left = strings.Split(line, webvttTimeBoundariesSeparator)
 
 			// Split line on space to get remaining of time data
 			var right = strings.Fields(left[1])
+
+			// Parse time boundaries. A cue whose timing line is malformed is dropped (along
+			// with its text), as the WebVTT parsing algorithm does, so that the following cues
+			// are still read.
+			var startAt, endAt time.Duration
 			if len(right) == 0 {
 				err = fmt.Errorf("astisub: line %d: missing webvtt end time boundary", lineNum)
 				return
 			}
-
-			// Parse time boundaries
-			if item.StartAt, err = parseDurationWebVTT(left[0]); err != nil {
-				err = fmt.Errorf("astisub: line %d: parsing webvtt duration %s failed: %w", lineNum, left[0], err)
-				return
+			var timingOK bool
+			if startAt, err = parseDurationWebVTT(left[0]); err == nil {
+				endAt, err = parseDurationWebVTT(right[0])
 			}
-			if item.EndAt, err = parseDurationWebVTT(right[0]); err != nil {
-				err = fmt.Errorf("astisub: line %d: parsing webvtt duration %s failed: %w", lineNum, right[0], err)
-				return
+			timingOK = err == nil
+			err = nil
+			if !timingOK {
+				blockName = webvttBlockNameSkip
+				break
+			}
+
+			// Set block name
+			blockName = webvttBlockNameText
+
+			// Init new item
+			item = &Item{
+				Comments:    itemComments,
+				EndAt:       endAt,
+				Index:       itemIndex,
+				InlineStyle: &StyleAttributes{},
+				StartAt:     startAt,
 			}
 
 			// Parse style
@@ -347,9 +358,6 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 				}
 			}
 			item.InlineStyle.propagateWebVTTAttributes()
-
-			// Reset comments
-			comments = []string{}
 
 			// Append item
 			o.Items = append(o.Items, item)
@@ -406,6 +414,8 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 				}
 			case webvttBlockNameStyle:
 				sa.WebVTTStyles = append(sa.WebVTTStyles, line)
+			case webvttBlockNameSkip:
+				// Text of a cue dropped because of its timing line
 			case webvttBlockNameText:
 				// Parse line
 				if l := parseTextWebVTT(line, sa); len(l.Items) > 0 {
