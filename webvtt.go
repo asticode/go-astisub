@@ -22,7 +22,6 @@ const (
 	webvttBlockNameComment        = "comment"
 	webvttBlockNameRegion         = "region"
 	webvttBlockNameStyle          = "style"
-	webvttBlockNameSkip           = "skip"
 	webvttBlockNameText           = "text"
 	webvttDefaultStyleID          = "astisub-webvtt-default-style-id"
 	webvttTimeBoundariesSeparator = "-->"
@@ -145,6 +144,34 @@ func parseWebVTTTimestampMap(line string) (timestampMap *WebVTTTimestampMap, err
 	return
 }
 
+// parseTimeBoundariesLineWebVTT parses a line holding time boundaries. ok is false
+// when the line is not a valid time boundaries line (e.g. a malformed timing line
+// or the cue text "A --> B"), in which case it is not the start of a cue.
+func parseTimeBoundariesLineWebVTT(line string) (startAt, endAt time.Duration, ok bool) {
+	// Split on the separator
+	left := strings.Split(line, webvttTimeBoundariesSeparator)
+	if len(left) < 2 {
+		return
+	}
+
+	// Split on space to get the end time, the remaining is the cue settings
+	right := strings.Fields(left[1])
+	if len(right) == 0 {
+		return
+	}
+
+	// Parse time boundaries
+	var err error
+	if startAt, err = parseDurationWebVTT(left[0]); err != nil {
+		return
+	}
+	if endAt, err = parseDurationWebVTT(right[0]); err != nil {
+		return
+	}
+	ok = true
+	return
+}
+
 // ReadFromWebVTT parses a .vtt content
 // TODO Tags (u, i, b)
 // TODO Class
@@ -192,16 +219,15 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 		// block, so the guarded cases below skip themselves while inCue.
 		inCue := blockName == webvttBlockNameText
 
-		switch {
 		// Comment
-		case strings.HasPrefix(line, "NOTE ") && !inCue:
+		if strings.HasPrefix(line, "NOTE ") && !inCue {
 			blockName = webvttBlockNameComment
 			comments = append(comments, strings.TrimPrefix(line, "NOTE "))
-		// Empty line
-		case len(line) == 0:
+		} else if len(line) == 0 {
+			// Empty line
 			// A line of only spaces before a cue's text does not end the cue: YouTube's captions start with one
 			if inCue && len(scanner.Text()) > 0 && len(item.Lines) == 0 {
-				break
+				continue
 			}
 
 			// If we were parsing a REGION block, finalize it
@@ -223,13 +249,13 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 			// Reset WebVTTTags
 			sa.WebVTTTags = []WebVTTTag{}
 
-		// New REGION block format (W3C spec compliant)
-		case line == "REGION" && !inCue:
+		} else if line == "REGION" && !inCue {
+			// New REGION block format (W3C spec compliant)
 			blockName = webvttBlockNameRegion
 			currentRegion = &Region{InlineStyle: &StyleAttributes{}}
 
-		// Old Region: format (backward compatibility)
-		case strings.HasPrefix(line, "Region: ") && !inCue:
+		} else if strings.HasPrefix(line, "Region: ") && !inCue {
+			// Old Region: format (backward compatibility)
 			// Add region styles
 			var r = &Region{InlineStyle: &StyleAttributes{}}
 			for _, part := range strings.Split(strings.TrimPrefix(line, "Region: "), " ") {
@@ -263,8 +289,8 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 
 			// Add region
 			o.Regions[r.ID] = r
-		// Style
-		case strings.HasPrefix(line, "STYLE") && !inCue:
+		} else if strings.HasPrefix(line, "STYLE") && !inCue {
+			// Style
 			blockName = webvttBlockNameStyle
 
 			if _, ok := o.Styles[webvttDefaultStyleID]; !ok {
@@ -275,50 +301,28 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 				}
 			}
 
-		// Time boundaries
-		case strings.Contains(line, webvttTimeBoundariesSeparator):
-			// Reset index and comments, they belong to this block even if it ends up being skipped
-			var itemIndex = index
-			var itemComments = comments
+		} else if startAt, endAt, ok := parseTimeBoundariesLineWebVTT(line); ok {
+			// Time boundaries
+			// Set block name
+			blockName = webvttBlockNameText
+
+			// Init new item
+			item = &Item{
+				Comments:    comments,
+				EndAt:       endAt,
+				Index:       index,
+				InlineStyle: &StyleAttributes{},
+				StartAt:     startAt,
+			}
+
+			// Reset index
 			index = 0
-			comments = []string{}
 
 			// Split line on time boundaries
 			var left = strings.Split(line, webvttTimeBoundariesSeparator)
 
 			// Split line on space to get remaining of time data
 			var right = strings.Fields(left[1])
-
-			// Parse time boundaries. A cue whose timing line is malformed is dropped (along
-			// with its text), as the WebVTT parsing algorithm does, so that the following cues
-			// are still read.
-			var startAt, endAt time.Duration
-			if len(right) == 0 {
-				err = fmt.Errorf("astisub: line %d: missing webvtt end time boundary", lineNum)
-				return
-			}
-			var timingOK bool
-			if startAt, err = parseDurationWebVTT(left[0]); err == nil {
-				endAt, err = parseDurationWebVTT(right[0])
-			}
-			timingOK = err == nil
-			err = nil
-			if !timingOK {
-				blockName = webvttBlockNameSkip
-				break
-			}
-
-			// Set block name
-			blockName = webvttBlockNameText
-
-			// Init new item
-			item = &Item{
-				Comments:    itemComments,
-				EndAt:       endAt,
-				Index:       itemIndex,
-				InlineStyle: &StyleAttributes{},
-				StartAt:     startAt,
-			}
 
 			// Parse style
 			if len(right) > 1 {
@@ -359,10 +363,13 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 			}
 			item.InlineStyle.propagateWebVTTAttributes()
 
+			// Reset comments
+			comments = []string{}
+
 			// Append item
 			o.Items = append(o.Items, item)
 
-		case strings.HasPrefix(line, webvttTimestampMapHeader) && !inCue:
+		} else if strings.HasPrefix(line, webvttTimestampMapHeader) && !inCue {
 			if len(item.Lines) > 0 {
 				err = errors.New("astisub: found timestamp map after processing subtitle items")
 				return
@@ -379,8 +386,8 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 			}
 			o.Metadata.WebVTTTimestampMap = timestampMap
 
-		// Text
-		default:
+		} else {
+			// Text
 			// Switch on block name
 			switch blockName {
 			case webvttBlockNameComment:
@@ -414,8 +421,6 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 				}
 			case webvttBlockNameStyle:
 				sa.WebVTTStyles = append(sa.WebVTTStyles, line)
-			case webvttBlockNameSkip:
-				// Text of a cue dropped because of its timing line
 			case webvttBlockNameText:
 				// Parse line
 				if l := parseTextWebVTT(line, sa); len(l.Items) > 0 {

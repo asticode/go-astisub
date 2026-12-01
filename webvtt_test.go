@@ -267,15 +267,17 @@ func TestWebVTTParseDuration(t *testing.T) {
 }
 
 func TestWebVTTMissingEndTimeBoundary(t *testing.T) {
+	// A line whose time boundaries cannot be parsed is not a time boundaries
+	// line: it is regular text and does not start a cue
 	testData := `WEBVTT
 
 1
 00:00:01.000 -->
 Some subtitle text`
 
-	_, err := astisub.ReadFromWebVTT(strings.NewReader(testData))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "missing webvtt end time boundary")
+	s, err := astisub.ReadFromWebVTT(strings.NewReader(testData))
+	require.NoError(t, err)
+	require.Len(t, s.Items, 0)
 }
 
 func TestWebVTTColorToTTML(t *testing.T) {
