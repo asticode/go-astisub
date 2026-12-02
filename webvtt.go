@@ -393,12 +393,14 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 			case webvttBlockNameComment:
 				comments = append(comments, line)
 			case webvttBlockNameRegion:
-				// Parse REGION block settings (multi-line format)
+				// Parse REGION block settings: one or more name:value pairs
+				// separated by spaces, on one or several lines
 				if currentRegion != nil {
-					var split = strings.Split(line, ":")
-					if len(split) > 1 {
-						key := strings.TrimSpace(split[0])
-						value := strings.TrimSpace(split[1])
+					for _, setting := range strings.Fields(line) {
+						key, value, found := strings.Cut(setting, ":")
+						if !found {
+							continue
+						}
 
 						switch key {
 						case "id":
