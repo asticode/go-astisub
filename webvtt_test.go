@@ -63,6 +63,17 @@ func TestNonUTF8WebVTT(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestWebVTTRegionSettingsOnOneLine(t *testing.T) {
+	for _, settings := range []string{"id:fred lines:3", "lines:3 id:fred", "id:fred   lines:1 lines:3", "id:fred\tlines:3"} {
+		s, err := astisub.ReadFromWebVTT(strings.NewReader("WEBVTT\n\nREGION\n" + settings + "\n\n00:00:00.000 --> 00:00:01.000\ntext\n"))
+		require.NoError(t, err, settings)
+		require.Len(t, s.Regions, 1, settings)
+		require.Contains(t, s.Regions, "fred", settings)
+		assert.Equal(t, 3, s.Regions["fred"].InlineStyle.WebVTTLines, settings)
+		assert.Len(t, s.Items, 1, settings)
+	}
+}
+
 func TestWebVTTWithVoiceName(t *testing.T) {
 	testData := `WEBVTT
 
