@@ -92,6 +92,42 @@ func TestSubtitles_ForceDuration(t *testing.T) {
 	assert.Equal(t, 7*time.Second, s.Items[2].StartAt)
 }
 
+func TestSubtitles_FragmentOverlappingItems(t *testing.T) {
+	item := func(start, end time.Duration, text string) *astisub.Item {
+		return &astisub.Item{StartAt: start, EndAt: end, Lines: []astisub.Line{{Items: []astisub.LineItem{{Text: text}}}}}
+	}
+	type span struct {
+		start, end time.Duration
+		text       string
+	}
+	spans := func(s *astisub.Subtitles) (o []span) {
+		for _, i := range s.Items {
+			o = append(o, span{i.StartAt, i.EndAt, i.String()})
+		}
+		return
+	}
+	sec := time.Second
+
+	// The last item does not end last: every item must still be fragmented
+	s := astisub.NewSubtitles()
+	s.Items = []*astisub.Item{item(0, 7*sec, "a"), item(0, sec, "b")}
+	s.Fragment(3 * sec)
+	assert.ElementsMatch(t, []span{{0, 3 * sec, "a"}, {3 * sec, 6 * sec, "a"}, {6 * sec, 7 * sec, "a"}, {0, sec, "b"}}, spans(s))
+
+	// Splitting an item must not make the following overlapping item skipped
+	s = astisub.NewSubtitles()
+	s.Items = []*astisub.Item{item(4*sec, 19*sec, "a"), item(7*sec, 22*sec, "b")}
+	s.Fragment(3 * sec)
+	for _, i := range s.Items {
+		assert.Equal(t, i.StartAt/(3*sec), (i.EndAt-1)/(3*sec), "%s %s-%s spans a fragment boundary", i.String(), i.StartAt, i.EndAt)
+	}
+	var total time.Duration
+	for _, i := range s.Items {
+		total += i.EndAt - i.StartAt
+	}
+	assert.Equal(t, 30*sec, total)
+}
+
 func TestSubtitles_Fragment(t *testing.T) {
 	// Init
 	var s = mockSubtitles()

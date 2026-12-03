@@ -936,9 +936,17 @@ func (s *Subtitles) Fragment(f time.Duration) {
 		return
 	}
 
+	// The last item is not necessarily the one that ends last (items can overlap)
+	var maxEndAt time.Duration
+	for _, i := range s.Items {
+		if i.EndAt > maxEndAt {
+			maxEndAt = i.EndAt
+		}
+	}
+
 	// Here we want to simulate fragments of duration f until there are no subtitles left in that period of time
 	var fragmentStartAt, fragmentEndAt = time.Duration(0), f
-	for fragmentStartAt < s.Items[len(s.Items)-1].EndAt {
+	for fragmentStartAt < maxEndAt {
 		// We loop through subtitles and process the ones that either contain the fragment start at,
 		// or contain the fragment end at
 		//
@@ -946,7 +954,8 @@ func (s *Subtitles) Fragment(f time.Duration) {
 		//             |____________________|             <- subtitle
 		//           |                        |
 		//   fragment start at        fragment end at
-		for i, sub := range s.Items {
+		var items = make([]*Item, 0, len(s.Items))
+		for _, sub := range s.Items {
 			// Init
 			var newSub = &Item{}
 			*newSub = *sub
@@ -968,12 +977,14 @@ func (s *Subtitles) Fragment(f time.Duration) {
 				sub.StartAt = fragmentEndAt
 				newSub.EndAt = fragmentEndAt
 			default:
+				items = append(items, sub)
 				continue
 			}
 
-			// Insert new sub
-			s.Items = append(s.Items[:i], append([]*Item{newSub}, s.Items[i:]...)...)
+			// Insert new sub before the current one
+			items = append(items, newSub, sub)
 		}
+		s.Items = items
 
 		// Update fragments boundaries
 		fragmentStartAt += f
