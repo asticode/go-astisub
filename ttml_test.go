@@ -114,6 +114,14 @@ func TestTTMLTiming(t *testing.T) {
 	assert.Equal(t, []time.Duration{time.Second, 3 * time.Second}, []time.Duration{s.Items[0].StartAt, s.Items[0].EndAt})
 	assert.Equal(t, []time.Duration{5 * time.Second, 7 * time.Second}, []time.Duration{s.Items[1].StartAt, s.Items[1].EndAt})
 
+	// hh:mm:ss without a fraction is a clock time, not minutes:seconds:frames
+	s, err = astisub.ReadFromTTML(strings.NewReader(`<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:frameRate="25"><body>
+<div><p begin="00:01:02" end="00:01:04">No fraction</p></div>
+</body></tt>`))
+	assert.NoError(t, err)
+	assert.Equal(t, 1, len(s.Items))
+	assert.Equal(t, []time.Duration{time.Minute + 2*time.Second, time.Minute + 4*time.Second}, []time.Duration{s.Items[0].StartAt, s.Items[0].EndAt})
+
 	_, err = astisub.ReadFromTTML(strings.NewReader(`<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="1s">No end</p></div></body></tt>`))
 	assert.EqualError(t, err, `astisub: subtitle "" has no begin or end time`)
 }

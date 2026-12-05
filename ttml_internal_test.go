@@ -29,6 +29,12 @@ func TestTTMLDuration(t *testing.T) {
 	d.framerate = 8
 	assert.Equal(t, 12*time.Hour+34*time.Minute+56*time.Second+250*time.Millisecond, d.duration())
 
+	// Unmarshal hh:mm:ss format, without fraction nor frames
+	err = d.UnmarshalText([]byte("12:34:56"))
+	assert.NoError(t, err)
+	assert.Equal(t, 0, d.frames)
+	assert.Equal(t, 12*time.Hour+34*time.Minute+56*time.Second, d.duration())
+
 	// Unmarshal offset time
 	err = d.UnmarshalText([]byte("123h"))
 	assert.Equal(t, 123*time.Hour, d.duration())
