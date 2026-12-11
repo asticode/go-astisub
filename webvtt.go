@@ -443,6 +443,7 @@ func parseTextWebVTT(i string, sa *StyleAttributes) (o Line) {
 	tr := html.NewTokenizer(strings.NewReader(i))
 
 	// Loop
+	var startAt time.Duration
 	for {
 		// Get next tag
 		t := tr.Next()
@@ -503,27 +504,33 @@ func parseTextWebVTT(i string, sa *StyleAttributes) (o Line) {
 			}
 
 			// Append items
-			o.Items = append(o.Items, parseTextWebVTTTextToken(styleAttributes, string(tr.Raw()))...)
+			var items []LineItem
+			items, startAt = parseTextWebVTTTextToken(styleAttributes, startAt, string(tr.Raw()))
+			o.Items = append(o.Items, items...)
 		}
 	}
 	return
 }
 
-func parseTextWebVTTTextToken(sa *StyleAttributes, line string) (ret []LineItem) {
+// parseTextWebVTTTextToken parses a text token. startAt is the inline timestamp right before the token, if any,
+// and nextStartAt the one right after it.
+func parseTextWebVTTTextToken(sa *StyleAttributes, startAt time.Duration, line string) (ret []LineItem, nextStartAt time.Duration) {
 	// split the line by inline timestamps
 	indexes := webVTTRegexpInlineTimestamp.FindAllStringSubmatchIndex(line, -1)
 
 	if len(indexes) == 0 {
 		return []LineItem{{
 			InlineStyle: sa,
+			StartAt:     startAt,
 			Text:        unescapeHTML(line),
-		}}
+		}}, 0
 	}
 
 	// get the text before the first timestamp
 	if s := line[:indexes[0][0]]; strings.TrimSpace(s) != "" {
 		ret = append(ret, LineItem{
 			InlineStyle: sa,
+			StartAt:     startAt,
 			Text:        unescapeHTML(s),
 		})
 	}
@@ -535,15 +542,19 @@ func parseTextWebVTTTextToken(sa *StyleAttributes, line string) (ret []LineItem)
 			endIndex = indexes[i+1][0]
 		}
 		s := line[match[1]:endIndex]
-		if strings.TrimSpace(s) == "" {
-			continue
-		}
 
 		// Parse timestamp
 		t, err := parseDurationWebVTT(line[match[2]:match[3]])
 		if err != nil {
 			log.Printf("astisub: parsing webvtt duration %s failed, ignoring: %v", line[match[2]:match[3]], err)
 		}
+
+		// No text, the timestamp may be followed by a tag
+		if strings.TrimSpace(s) == "" {
+			nextStartAt = t
+			continue
+		}
+		nextStartAt = 0
 
 		ret = append(ret, LineItem{
 			InlineStyle: sa,
