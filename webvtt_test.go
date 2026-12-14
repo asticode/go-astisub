@@ -253,6 +253,46 @@ Do no fall to the next item
 `, b.String())
 }
 
+func TestWebVTTNeighbourTags(t *testing.T) {
+	for _, text := range []string{
+		"<c.red>a</c><c.blue>b</c>",          // classes differ
+		"<lang en>a</lang><lang fr>b</lang>", // annotations differ
+		"<b><i>a</i></b><u><i>b</i></u>",     // outermost tags differ
+	} {
+		t.Run(text, func(t *testing.T) {
+			testData := "WEBVTT\n\n1\n00:01:00.000 --> 00:02:00.000\n" + text + "\n"
+
+			s, err := astisub.ReadFromWebVTT(strings.NewReader(testData))
+			require.NoError(t, err)
+
+			b := &bytes.Buffer{}
+			err = s.WriteToWebVTT(b)
+			require.NoError(t, err)
+			assert.Equal(t, testData, b.String())
+		})
+	}
+}
+
+func TestWebVTTNeighbourTagsWithTTMLColor(t *testing.T) {
+	// The color tag is written around the other tags
+	s, err := astisub.ReadFromSRT(strings.NewReader(`1
+00:01:00,000 --> 00:02:00,000
+<i>a <font color="#ff0000">b</font></i> c
+<font color="#ff0000"><i>a</i></font><font color="#ffff00"><i>b</i></font>`))
+	require.NoError(t, err)
+
+	b := &bytes.Buffer{}
+	err = s.WriteToWebVTT(b)
+	require.NoError(t, err)
+	assert.Equal(t, `WEBVTT
+
+1
+00:01:00.000 --> 00:02:00.000
+<i>a </i><c.red><i>b</i></c> c
+<c.red><i>a</i></c><c.yellow><i>b</i></c>
+`, b.String())
+}
+
 func TestWebVTTParseDuration(t *testing.T) {
 	testData := `WEBVTT
 	1

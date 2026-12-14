@@ -760,47 +760,56 @@ func (li LineItem) webVTTBytes(previous, next *LineItem) (c []byte) {
 		c = append(c, []byte("<"+formatDurationWebVTT(li.StartAt)+">")...)
 	}
 
-	// Get color - only add TTMLColor-based tag if there are no WebVTT color tags
-	var color string
+	// Add start tags, except the ones the previous item left open
+	tags := li.webVTTTags()
+	for _, tag := range tags[li.sharedWebVTTTags(previous):] {
+		c = append(c, []byte(tag.startTag())...)
+	}
+
+	// Add text
+	c = append(c, []byte(escapeHTML(li.Text))...)
+
+	// Add end tags, except the ones the next item needs
+	tags = tags[li.sharedWebVTTTags(next):]
+	for i := len(tags) - 1; i >= 0; i-- {
+		c = append(c, []byte(tags[i].endTag())...)
+	}
+	return
+}
+
+// webVTTTags returns the tags to write around the text, starting with the outermost one
+func (li LineItem) webVTTTags() (tags []WebVTTTag) {
+	if li.InlineStyle == nil {
+		return
+	}
+
+	// Check if we have WebVTT color tags
 	var hasColorTags bool
-	if li.InlineStyle != nil {
-		// Check if we have WebVTT color tags
-		for _, tag := range li.InlineStyle.WebVTTTags {
-			if tag.Name == "c" {
-				hasColorTags = true
-				break
-			}
-		}
-		// Only use TTMLColor if we don't have WebVTT color tags
-		if !hasColorTags && li.InlineStyle.TTMLColor != nil {
-			color = li.InlineStyle.TTMLColor.WebVTTString()
+	for _, tag := range li.InlineStyle.WebVTTTags {
+		if tag.Name == "c" {
+			hasColorTags = true
+			break
 		}
 	}
 
-	// Append
-	if color != "" {
-		c = append(c, []byte("<c."+color+">")...)
-	}
-	if li.InlineStyle != nil {
-		for idx, tag := range li.InlineStyle.WebVTTTags {
-			if previous != nil && previous.InlineStyle != nil && len(previous.InlineStyle.WebVTTTags) > idx && tag.Name == previous.InlineStyle.WebVTTTags[idx].Name {
-				continue
-			}
-			c = append(c, []byte(tag.startTag())...)
+	// Only use TTMLColor if we don't have WebVTT color tags
+	if !hasColorTags && li.InlineStyle.TTMLColor != nil {
+		if color := li.InlineStyle.TTMLColor.WebVTTString(); color != "" {
+			tags = append(tags, WebVTTTag{Name: "c", Classes: []string{color}})
 		}
 	}
-	c = append(c, []byte(escapeHTML(li.Text))...)
-	if li.InlineStyle != nil {
-		for i := len(li.InlineStyle.WebVTTTags) - 1; i >= 0; i-- {
-			tag := li.InlineStyle.WebVTTTags[i]
-			if next != nil && next.InlineStyle != nil && len(next.InlineStyle.WebVTTTags) > i && tag.Name == next.InlineStyle.WebVTTTags[i].Name {
-				continue
-			}
-			c = append(c, []byte(tag.endTag())...)
-		}
+	return append(tags, li.InlineStyle.WebVTTTags...)
+}
+
+// sharedWebVTTTags returns the number of outermost tags the item shares with another one.
+// Only those can stay open between 2 neighbours, otherwise tags overlap.
+func (li LineItem) sharedWebVTTTags(other *LineItem) (n int) {
+	if other == nil {
+		return
 	}
-	if color != "" {
-		c = append(c, []byte("</c>")...)
+	a, b := li.webVTTTags(), other.webVTTTags()
+	for n < len(a) && n < len(b) && a[n].startTag() == b[n].startTag() {
+		n++
 	}
 	return
 }
