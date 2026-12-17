@@ -954,9 +954,9 @@ func (s *Subtitles) Fragment(f time.Duration) {
 		//             |____________________|             <- subtitle
 		//           |                        |
 		//   fragment start at        fragment end at
-		var items = make([]*Item, 0, len(s.Items))
-		for _, sub := range s.Items {
+		for i := 0; i < len(s.Items); i++ {
 			// Init
+			var sub = s.Items[i]
 			var newSub = &Item{}
 			*newSub = *sub
 
@@ -977,14 +977,12 @@ func (s *Subtitles) Fragment(f time.Duration) {
 				sub.StartAt = fragmentEndAt
 				newSub.EndAt = fragmentEndAt
 			default:
-				items = append(items, sub)
 				continue
 			}
 
-			// Insert new sub before the current one
-			items = append(items, newSub, sub)
+			// Insert new sub
+			s.Items = append(s.Items[:i], append([]*Item{newSub}, s.Items[i:]...)...)
 		}
-		s.Items = items
 
 		// Update fragments boundaries
 		fragmentStartAt += f
