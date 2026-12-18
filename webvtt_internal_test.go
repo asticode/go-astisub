@@ -58,6 +58,21 @@ func TestParseTextWebVTT(t *testing.T) {
 		assert.Equal(t, time.Minute+2*time.Second, s.Items[0].StartAt)
 	})
 
+	t.Run("When inline timestamps are before tags", func(t *testing.T) {
+		testData := `With inline<00:01:01.000><c> timestamps</c><00:01:02.000><c> before <b>tags</b></c>`
+
+		s := parseTextWebVTT(testData, &StyleAttributes{})
+		assert.Equal(t, 4, len(s.Items))
+		assert.Equal(t, "With inline", s.Items[0].Text)
+		assert.Equal(t, time.Duration(0), s.Items[0].StartAt)
+		assert.Equal(t, " timestamps", s.Items[1].Text)
+		assert.Equal(t, time.Minute+time.Second, s.Items[1].StartAt)
+		assert.Equal(t, " before ", s.Items[2].Text)
+		assert.Equal(t, time.Minute+2*time.Second, s.Items[2].StartAt)
+		assert.Equal(t, "tags", s.Items[3].Text)
+		assert.Equal(t, time.Duration(0), s.Items[3].StartAt)
+	})
+
 	t.Run("When inline timestamps is at end", func(t *testing.T) {
 		testData := `With end timestamp<00:01:02.000>`
 
