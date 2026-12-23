@@ -139,3 +139,37 @@ func TestTTMLStylesSharingAParent(t *testing.T) {
 </styling></head><body/></tt>`))
 	assert.EqualError(t, err, "astisub: Style missing requested by style a doesn't exist")
 }
+
+func TestTTMLSpaceBetweenSpans(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		in       string
+		expected []string
+	}{
+		{name: "two spans", in: `<span>a</span> <span>b</span>`, expected: []string{"a b"}},
+		{name: "no space", in: `<span>a</span><span>b</span>`, expected: []string{"ab"}},
+		{name: "start and end", in: ` <span>a</span> <span>b</span> `, expected: []string{"a b"}},
+		{name: "around a br", in: `<span>a</span> <br/> <span>b</span>`, expected: []string{"a", "b"}},
+		{name: "indentation", in: "\n    <span>a</span>\n    <span>b</span>\n", expected: []string{"ab"}},
+		{name: "indentation with crlf", in: "\r\n    <span>a</span>\r\n    <span>b</span>\r\n", expected: []string{"ab"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := astisub.ReadFromTTML(strings.NewReader(`<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="00:00:01.000" end="00:00:02.000">` + tt.in + `</p></div></body></tt>`))
+			assert.NoError(t, err)
+
+			// Write and read again to make sure the text is the same
+			w := &bytes.Buffer{}
+			assert.NoError(t, s.WriteToTTML(w))
+			s2, err := astisub.ReadFromTTML(w)
+			assert.NoError(t, err)
+
+			for _, v := range []*astisub.Subtitles{s, s2} {
+				var lines []string
+				for _, l := range v.Items[0].Lines {
+					lines = append(lines, l.String())
+				}
+				assert.Equal(t, tt.expected, lines)
+			}
+		})
+	}
+}
