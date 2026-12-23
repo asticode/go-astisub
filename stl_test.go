@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io/ioutil"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -309,4 +310,20 @@ func TestSTLColorsFromTTML(t *testing.T) {
 		}
 	}
 	assert.True(t, foundGreen, "Item 2 should have a span with green color")
+}
+
+func TestTTMLToSTLSpaceBetweenSpans(t *testing.T) {
+	for _, in := range []string{
+		`<span>a</span><span>b</span>`,
+		`<span>a</span> <span>b</span>`,
+	} {
+		s, err := astisub.ReadFromTTML(strings.NewReader(`<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="00:00:01.000" end="00:00:02.000">` + in + `</p></div></body></tt>`))
+		assert.NoError(t, err)
+
+		w := &bytes.Buffer{}
+		assert.NoError(t, s.WriteToSTL(w))
+		s2, err := astisub.ReadFromSTL(w, astisub.STLOptions{})
+		assert.NoError(t, err)
+		assert.Equal(t, "a b", s2.Items[0].String(), in)
+	}
 }
