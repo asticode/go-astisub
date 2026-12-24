@@ -1,7 +1,9 @@
 package astisub
 
 import (
+	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -191,4 +193,15 @@ func TestPropagateSTLAttributes(t *testing.T) {
 		assert.Equal(t, "right", *sa.TTMLTextAlign)
 		assert.Equal(t, "39%", sa.WebVTTLine) // (10-1)*100/23 = 39
 	})
+}
+
+func TestNewScannerLineBreaks(t *testing.T) {
+	// Reading one byte at a time puts every \r\n across two reads
+	scanner := newScanner(iotest.OneByteReader(strings.NewReader("a\r\nb\r\n\r\nc\rd\ne\r")))
+	var lines []string
+	for scanner.Scan() {
+		lines = append(lines, scanner.Text())
+	}
+	assert.NoError(t, scanner.Err())
+	assert.Equal(t, []string{"a", "b", "", "c", "d", "e"}, lines)
 }
