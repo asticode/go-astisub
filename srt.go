@@ -131,6 +131,12 @@ func ReadFromSRT(i io.Reader) (o *Subtitles, err error) {
 		}
 	}
 
+	// Check scanner error
+	if err = scanner.Err(); err != nil {
+		err = fmt.Errorf("astisub: scanning failed: %w", err)
+		return
+	}
+
 	// Remove trailing empty lines of the last subtitle
 	s.removeTrailingEmptyLines()
 	return
