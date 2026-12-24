@@ -690,6 +690,10 @@ func newTTIBlock(i *Item, idx int, dsc string) (t *ttiBlock) {
 	for _, l := range i.Lines {
 		var lineItems []string
 		for _, li := range l.Items {
+			// Items are joined with a space below, so an item that is only spaces must not add its own
+			if strings.TrimSpace(li.Text) == "" {
+				continue
+			}
 			lineItems = append(lineItems, li.STLString())
 		}
 		var lineText = strings.Join(lineItems, " ")

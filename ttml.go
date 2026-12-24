@@ -198,6 +198,7 @@ type TTMLInItems []TTMLInItem
 func (i *TTMLInItems) UnmarshalXML(d *xml.Decoder, start xml.StartElement) (err error) {
 	// Get next tokens
 	var t xml.Token
+	var space string
 	for {
 		// Get next token
 		if t, err = d.Token(); err != nil {
@@ -215,14 +216,32 @@ func (i *TTMLInItems) UnmarshalXML(d *xml.Decoder, start xml.StartElement) (err 
 				err = fmt.Errorf("astisub: decoding xml.StartElement failed: %w", err)
 				return
 			}
+			if !e.isBreak() {
+				i.appendSpace(space)
+			}
+			space = ""
 			*i = append(*i, e)
 		} else if b, ok := t.(xml.CharData); ok {
 			if str := string(b); len(strings.TrimSpace(str)) > 0 {
+				i.appendSpace(space)
+				space = ""
 				*i = append(*i, TTMLInItem{Text: str})
+			} else if !strings.Contains(str, "\n") {
+				// Text that is only spaces is kept if it sits between two items of the
+				// same line: "<span>a</span> <span>b</span>" reads "a b"
+				space = str
 			}
 		}
 	}
 	return nil
+}
+
+// appendSpace appends the spaces found after the last item, unless there's nothing before them on the line
+func (i *TTMLInItems) appendSpace(space string) {
+	if space == "" || len(*i) == 0 || (*i)[len(*i)-1].isBreak() {
+		return
+	}
+	*i = append(*i, TTMLInItem{Text: space})
 }
 
 type ttmlXmlTokenReader struct {
@@ -268,6 +287,11 @@ type TTMLInItem struct {
 	Text  string `xml:",chardata"`
 	TTMLInStyleAttributes
 	XMLName xml.Name
+}
+
+// isBreak checks whether the item is a "br" tag
+func (i TTMLInItem) isBreak() bool {
+	return strings.ToLower(i.XMLName.Local) == "br"
 }
 
 // TTMLInDuration represents an input TTML duration
@@ -504,7 +528,7 @@ func ReadFromTTML(i io.Reader) (o *Subtitles, err error) {
 			var l = &Line{}
 			for _, tt := range items {
 				// New line specified with the "br" tag
-				if strings.ToLower(tt.XMLName.Local) == "br" {
+				if tt.isBreak() {
 					s.Lines = append(s.Lines, *l)
 					l = &Line{}
 					continue
