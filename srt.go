@@ -167,28 +167,47 @@ func parseTextSrt(i string, sa *StyleAttributes) (o Line) {
 			// Parse italic/bold/underline
 			switch token.Data {
 			case "b":
-				sa.SRTBold = false
+				if sa.srtBoldDepth > 0 {
+					sa.srtBoldDepth--
+				}
+				sa.SRTBold = sa.srtBoldDepth > 0
 			case "i":
-				sa.SRTItalics = false
+				if sa.srtItalicsDepth > 0 {
+					sa.srtItalicsDepth--
+				}
+				sa.SRTItalics = sa.srtItalicsDepth > 0
 			case "u":
-				sa.SRTUnderline = false
+				if sa.srtUnderlineDepth > 0 {
+					sa.srtUnderlineDepth--
+				}
+				sa.SRTUnderline = sa.srtUnderlineDepth > 0
 			case "font":
+				if len(sa.srtColorStack) > 0 {
+					sa.srtColorStack = sa.srtColorStack[:len(sa.srtColorStack)-1]
+				}
 				sa.SRTColor = nil
+				if len(sa.srtColorStack) > 0 {
+					sa.SRTColor = sa.srtColorStack[len(sa.srtColorStack)-1]
+				}
 			}
 		case html.StartTagToken:
 			// Parse italic/bold/underline
 			switch token.Data {
 			case "b":
+				sa.srtBoldDepth++
 				sa.SRTBold = true
 			case "i":
+				sa.srtItalicsDepth++
 				sa.SRTItalics = true
 			case "u":
+				sa.srtUnderlineDepth++
 				sa.SRTUnderline = true
 			case "font":
 				if c := htmlTokenAttribute(&token, "color"); c != nil {
 					// Parse the color string into a Color struct
 					sa.SRTColor = newColorFromHTMLString(*c)
 				}
+				sa.srtColorStack = append(sa.srtColorStack, sa.SRTColor)
 			}
 		case html.TextToken:
 			// Override tags such as {\an8} are not part of the srt format but files
