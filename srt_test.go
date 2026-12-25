@@ -313,3 +313,29 @@ func TestSRTTextContainingArrow(t *testing.T) {
 	require.Equal(t, 3*time.Second, s.Items[1].StartAt)
 	require.Equal(t, "hi", s.Items[1].Lines[0].String())
 }
+
+func TestSRTNestedInlineTags(t *testing.T) {
+	s, err := astisub.ReadFromSRT(strings.NewReader(
+		"1\n00:00:01,000 --> 00:00:03,000\n" +
+			`<font color="red">red <font color="blue">blue</font> still red</font> plain` + "\n\n" +
+			"2\n00:00:04,000 --> 00:00:06,000\n" +
+			"<b>bold <b>also bold</b> still bold</b> plain\n"))
+	require.NoError(t, err)
+	require.Len(t, s.Items, 2)
+
+	items := s.Items[0].Lines[0].Items
+	require.Len(t, items, 4)
+	assert.Equal(t, astisub.ColorRed, items[0].InlineStyle.SRTColor)
+	assert.Equal(t, astisub.ColorBlue, items[1].InlineStyle.SRTColor)
+	// Closing the inner <font> restores the outer colour.
+	assert.Equal(t, astisub.ColorRed, items[2].InlineStyle.SRTColor)
+	assert.Nil(t, items[3].InlineStyle)
+
+	items = s.Items[1].Lines[0].Items
+	require.Len(t, items, 4)
+	assert.True(t, items[0].InlineStyle.SRTBold)
+	assert.True(t, items[1].InlineStyle.SRTBold)
+	// Closing the inner <b> keeps the outer bold.
+	assert.True(t, items[2].InlineStyle.SRTBold)
+	assert.Nil(t, items[3].InlineStyle)
+}
