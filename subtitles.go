@@ -427,6 +427,13 @@ type StyleAttributes struct {
 	WebVTTVertical       string
 	WebVTTViewportAnchor string
 	WebVTTWidth          string
+
+	// Parser state for nested SRT inline tags: closing an inner tag must
+	// restore the outer tag's style instead of clearing it.
+	srtBoldDepth      int
+	srtColorStack     []*Color
+	srtItalicsDepth   int
+	srtUnderlineDepth int
 }
 
 type WebVTTTag struct {
