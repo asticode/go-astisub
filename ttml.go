@@ -37,8 +37,9 @@ var ttmlLanguageMapping = astikit.NewBiMap().
 
 // TTML Clock Time Frames and Offset Time
 var (
-	ttmlRegexpClockTimeFrames = regexp.MustCompile(`\:[\d]+$`)
-	ttmlRegexpOffsetTime      = regexp.MustCompile(`^(\d+(\.\d+)?)(h|m|s|ms|f|t)$`)
+	ttmlRegexpClockTimeFraction = regexp.MustCompile(`^(\d+:\d+:\d+)\.(\d+)$`)
+	ttmlRegexpClockTimeFrames   = regexp.MustCompile(`^(\d+:\d+:\d+):(\d+)$`)
+	ttmlRegexpOffsetTime        = regexp.MustCompile(`^(\d+(\.\d+)?)(h|m|s|ms|f|t)$`)
 )
 
 type TTMLInBodyDiv struct {
@@ -279,7 +280,8 @@ type TTMLInDuration struct {
 
 // UnmarshalText implements the TextUnmarshaler interface
 // Possible formats are:
-// - hh:mm:ss.mmm
+// - hh:mm:ss
+// - hh:mm:ss.mmm (the fraction can have any number of digits)
 // - hh:mm:ss:fff (fff being frames)
 // - [ticks]t ([ticks] being the tick amount)
 func (d *TTMLInDuration) UnmarshalText(i []byte) (err error) {
@@ -330,19 +332,37 @@ func (d *TTMLInDuration) UnmarshalText(i []byte) (err error) {
 	}
 
 	// Extract clock time frames
-	if indexes := ttmlRegexpClockTimeFrames.FindStringIndex(text); indexes != nil {
+	if matches := ttmlRegexpClockTimeFrames.FindStringSubmatch(text); matches != nil {
 		// Parse frames
-		var s = text[indexes[0]+1 : indexes[1]]
-		if d.frames, err = strconv.Atoi(s); err != nil {
-			err = fmt.Errorf("astisub: atoi %s failed: %w", s, err)
+		if d.frames, err = strconv.Atoi(matches[2]); err != nil {
+			err = fmt.Errorf("astisub: atoi %s failed: %w", matches[2], err)
 			return
 		}
 
 		// Update text
-		text = text[:indexes[0]] + ".000"
+		text = matches[1]
 	}
 
-	d.d, err = parseDuration(text, ".", 3)
+	// Extract clock time fraction
+	var fraction time.Duration
+	if matches := ttmlRegexpClockTimeFraction.FindStringSubmatch(text); matches != nil {
+		// Parse fraction, digits after the nanoseconds are ignored
+		var s = (matches[2] + "00000000")[:9]
+		var nanoseconds int
+		if nanoseconds, err = strconv.Atoi(s); err != nil {
+			err = fmt.Errorf("astisub: atoi %s failed: %w", s, err)
+			return
+		}
+		fraction = time.Duration(nanoseconds)
+
+		// Update text
+		text = matches[1]
+	}
+
+	if d.d, err = parseDuration(text, ".", 3); err != nil {
+		return
+	}
+	d.d += fraction
 	return
 }
 
