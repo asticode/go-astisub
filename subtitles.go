@@ -160,6 +160,25 @@ func (i *Item) removeTrailingEmptyLines() {
 	}
 }
 
+// updateInlineTimestamps updates the start of the line items that have one, 0 meaning they have none.
+// Lines are copied since fragmented items share them.
+func (i *Item) updateInlineTimestamps(fn func(time.Duration) time.Duration) {
+	lines := make([]Line, len(i.Lines))
+	for idxLine, l := range i.Lines {
+		l.Items = append([]LineItem(nil), l.Items...)
+		for idxItem := range l.Items {
+			if startAt := l.Items[idxItem].StartAt; startAt > 0 {
+				if startAt = fn(startAt); startAt < 0 {
+					startAt = 0
+				}
+				l.Items[idxItem].StartAt = startAt
+			}
+		}
+		lines[idxLine] = l
+	}
+	i.Lines = lines
+}
+
 // Color represents a color
 type Color struct {
 	Alpha, Blue, Green, Red uint8
@@ -877,6 +896,7 @@ func (s *Subtitles) Add(d time.Duration) {
 	for idx := 0; idx < len(s.Items); idx++ {
 		s.Items[idx].EndAt += d
 		s.Items[idx].StartAt += d
+		s.Items[idx].updateInlineTimestamps(func(t time.Duration) time.Duration { return t + d })
 		if s.Items[idx].EndAt <= 0 && s.Items[idx].StartAt <= 0 {
 			s.Items = append(s.Items[:idx], s.Items[idx+1:]...)
 			idx--
@@ -1151,6 +1171,7 @@ func (s *Subtitles) ApplyLinearCorrection(actual1, desired1, actual2, desired2 t
 	for idx := range s.Items {
 		s.Items[idx].EndAt = time.Duration(a*float64(s.Items[idx].EndAt)) + b
 		s.Items[idx].StartAt = time.Duration(a*float64(s.Items[idx].StartAt)) + b
+		s.Items[idx].updateInlineTimestamps(func(t time.Duration) time.Duration { return time.Duration(a*float64(t)) + b })
 	}
 }
 
