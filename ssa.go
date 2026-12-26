@@ -549,7 +549,12 @@ func newSSAStyleFromString(content string, format map[int]string) (s *ssaStyle, 
 		// Bool
 		case ssaStyleFormatNameBold, ssaStyleFormatNameItalic, ssaStyleFormatNameStrikeout,
 			ssaStyleFormatNameUnderline:
-			var b = item == "-1"
+			// -1 is the canonical "true" value, but writers (including this
+			// package) also emit 1, so any non-zero number means true
+			var b bool
+			if n, errParse := strconv.Atoi(strings.TrimSpace(item)); errParse == nil {
+				b = n != 0
+			}
 			switch attr {
 			case ssaStyleFormatNameBold:
 				s.bold = astikit.BoolPtr(b)
