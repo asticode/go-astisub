@@ -107,6 +107,35 @@ func TestSTLCharacterHandlerUmlaut(t *testing.T) {
 	assert.Equal(t, []byte("Ï"), o)
 }
 
+func TestEncodeTextSTL(t *testing.T) {
+	for _, v := range []struct{ in, out string }{
+		// Characters of the table
+		{"Où est l’été ? «Là»", "Où est l’été ? «Là»"},
+		{"£5 ± 2° µ² × ½ Ω", "£5 ± 2° µ² × ½ Ω"},
+		// Characters that are not in the table
+		{"Wait… – no — „hi“", "Wait... - no ― \"hi“"},
+		{"♫ la la ♫", "♪ la la ♪"},
+		{"ﬁn\u200b", "fin"},
+		{"10€", "10?"},
+		{"Да", "??"},
+		{"și ţară", "şi ţară"},
+	} {
+		h, err := newSTLCharacterHandler(stlCharacterCodeTableNumberLatin)
+		assert.NoError(t, err)
+		var o []byte
+		for _, b := range encodeTextSTL(v.in) {
+			o = append(o, h.decode(b)...)
+		}
+		assert.Equal(t, v.out, string(o))
+	}
+
+	// Control codes
+	assert.Equal(t, []byte{0xb, 0x3, 'a', 0x8a, 0x80, 'b', 0x81}, encodeTextSTL("\u000b\u0003a\u008a\u0080b\u0081"))
+
+	// Diacritic without letter
+	assert.Empty(t, encodeTextSTL("\u0301"))
+}
+
 func TestSTLStyler(t *testing.T) {
 	// Parse spacing attributes
 	s := newSTLStyler()

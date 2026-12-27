@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/asticode/go-astikit"
 	"golang.org/x/text/unicode/norm"
@@ -1003,6 +1004,7 @@ var stlUnicodeDiacritic = astikit.NewBiMap().
 	Set(byte('\xc7'), "\u0307"). // Dot
 	Set(byte('\xc8'), "\u0308"). // Umlaut
 	Set(byte('\xca'), "\u030a"). // Ring
+	Set(byte('\xcb'), "\u0326"). // Comma below, there's only the cedilla in the table
 	Set(byte('\xcb'), "\u0327"). // Cedilla
 	Set(byte('\xcd'), "\u030B"). // Double acute accent
 	Set(byte('\xce'), "\u0328"). // Ogonek
@@ -1071,19 +1073,60 @@ var stlUnicodeMapping = astikit.NewBiMap().
 	Set(byte('\xfe'), "\u014B"). // ŋ
 	Set(byte('\xff'), "\u00AD")  // Soft hyphen
 
+// STL replacements of common characters the latin table doesn't have
+var stlReplacements = map[rune]string{
+	'\u2010': "-",      // Hyphen
+	'\u2012': "-",      // Figure dash
+	'\u2013': "-",      // En dash
+	'\u2014': "\u2015", // Em dash => ―
+	'\u201a': "'",      // Single low quote
+	'\u201e': "\"",     // Double low quote
+	'\u2022': "\u00b7", // Bullet => ·
+	'\u2032': "'",      // Prime
+	'\u2212': "-",      // Minus sign
+	'\u266b': "\u266a", // Beamed notes => ♪
+	'\u266c': "\u266a", // Beamed notes => ♪
+}
+
 // encodeTextSTL encodes the STL text
 func encodeTextSTL(i string) (o []byte) {
-	i = string(norm.NFD.Bytes([]byte(i)))
-	for _, c := range i {
+	for _, c := range norm.NFD.String(i) {
 		if v, ok := stlUnicodeMapping.GetInverse(string(c)); ok {
 			o = append(o, v.(byte))
 		} else if v, ok := stlUnicodeDiacritic.GetInverse(string(c)); ok {
-			o = append(o[:len(o)-1], v.(byte), o[len(o)-1])
-		} else {
+			// Diacritic comes before the letter it applies to
+			if len(o) > 0 {
+				o = append(o[:len(o)-1], v.(byte), o[len(o)-1])
+			}
+		} else if c < 0xa0 {
+			// ASCII and control codes
 			o = append(o, byte(c))
+		} else if v, ok := stlCharacterCodeTables[stlCharacterCodeTableNumberLatin].GetInverse(string(c)); ok {
+			o = append(o, byte(v.(int)))
+		} else {
+			o = append(o, encodeUnknownCharacterSTL(c)...)
 		}
 	}
 	return
+}
+
+// encodeUnknownCharacterSTL encodes a character that is not in the latin table
+func encodeUnknownCharacterSTL(c rune) []byte {
+	// Use a similar character
+	if v, ok := stlReplacements[c]; ok {
+		return encodeTextSTL(v)
+	}
+
+	// Use the characters it's made of, e.g. "..." for "…"
+	if v := norm.NFKD.String(string(c)); v != string(c) {
+		return encodeTextSTL(v)
+	}
+
+	// Combining marks and format characters (e.g. zero width space) are not visible on their own
+	if unicode.In(c, unicode.Mn, unicode.Cf) {
+		return nil
+	}
+	return []byte("?")
 }
 
 func parseSTLJustificationCode(i byte) Justification {
