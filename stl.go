@@ -412,7 +412,7 @@ func newGSIBlock(s Subtitles) (g *gsiBlock) {
 
 	// Timecode first in cue
 	if len(s.Items) > 0 {
-		g.timecodeFirstInCue = s.Items[0].StartAt
+		g.timecodeFirstInCue = g.timecodeStartOfProgramme + s.Items[0].StartAt
 	}
 	return
 }
@@ -671,7 +671,8 @@ type ttiBlock struct {
 }
 
 // newTTIBlock builds an item TTI block
-func newTTIBlock(i *Item, idx int, dsc string) (t *ttiBlock) {
+// Item times are relative to the start of the programme whereas timecodes in the file are not
+func newTTIBlock(i *Item, idx int, g *gsiBlock) (t *ttiBlock) {
 	// Init
 	t = &ttiBlock{
 		commentFlag:          stlCommentFlagTextContainsSubtitleData,
@@ -680,8 +681,8 @@ func newTTIBlock(i *Item, idx int, dsc string) (t *ttiBlock) {
 		justificationCode:    stlJustificationCodeFromStyle(i.InlineStyle),
 		subtitleGroupNumber:  0,
 		subtitleNumber:       idx,
-		timecodeIn:           i.StartAt,
-		timecodeOut:          i.EndAt,
+		timecodeIn:           g.timecodeStartOfProgramme + i.StartAt,
+		timecodeOut:          g.timecodeStartOfProgramme + i.EndAt,
 		verticalPosition:     stlVerticalPositionFromStyle(i.InlineStyle),
 	}
 
@@ -694,7 +695,7 @@ func newTTIBlock(i *Item, idx int, dsc string) (t *ttiBlock) {
 		}
 		var lineText = strings.Join(lineItems, " ")
 		// For teletext, prepend start box control code
-		if dsc != stlDisplayStandardCodeOpenSubtitling {
+		if g.displayStandardCode != stlDisplayStandardCodeOpenSubtitling {
 			lineText = string(rune(0x0b)) + lineText
 		}
 		lines = append(lines, lineText)
@@ -982,7 +983,7 @@ func (s Subtitles) WriteToSTL(o io.Writer) (err error) {
 	// Loop through items
 	for idx, item := range s.Items {
 		// Write tti block
-		if _, err = o.Write(newTTIBlock(item, idx+1, g.displayStandardCode).bytes(g)); err != nil {
+		if _, err = o.Write(newTTIBlock(item, idx+1, g).bytes(g)); err != nil {
 			err = fmt.Errorf("astisub: writing tti block #%d failed: %w", idx+1, err)
 			return
 		}
