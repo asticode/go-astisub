@@ -1,10 +1,15 @@
 package astisub_test
 
 import (
+	"bufio"
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/asticode/go-astisub"
@@ -444,5 +449,30 @@ func TestNewScanner(t *testing.T) {
 		assert.Equal(t, 14*time.Second+66*time.Millisecond, s.Items[2].EndAt)
 		assert.Equal(t, "at a busy bus stop or anywhere", s.Items[2].Lines[0].String())
 		assert.Equal(t, "else for that matter.", s.Items[2].Lines[1].String())
+	}
+}
+
+func TestReadScannerError(t *testing.T) {
+	errRead := errors.New("read failed")
+	for name, tc := range map[string]struct {
+		content string
+		read    func(io.Reader) (*astisub.Subtitles, error)
+	}{
+		"srt":    {"1\n00:00:01,000 --> 00:00:02,000\n", astisub.ReadFromSRT},
+		"ssa":    {"[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:02.00,", astisub.ReadFromSSA},
+		"webvtt": {"WEBVTT\n\n00:01.000 --> 00:02.000\n", astisub.ReadFromWebVTT},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// The source fails before the end of the file
+			_, err := tc.read(io.MultiReader(strings.NewReader(tc.content+"text\n"), iotest.ErrReader(errRead)))
+			assert.True(t, errors.Is(err, errRead), "got %v", err)
+
+			// A line doesn't fit in the scanner's buffer
+			_, err = tc.read(strings.NewReader(tc.content + strings.Repeat("a", bufio.MaxScanTokenSize) + "\n"))
+			assert.True(t, errors.Is(err, bufio.ErrTooLong), "got %v", err)
+
+			_, err = tc.read(strings.NewReader(tc.content + "text\n"))
+			assert.NoError(t, err)
+		})
 	}
 }
