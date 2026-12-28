@@ -173,3 +173,24 @@ func TestTTMLSpaceBetweenSpans(t *testing.T) {
 		})
 	}
 }
+
+func TestTTMLDefaultRates(t *testing.T) {
+	for _, v := range []struct{ attrs, begin, end string }{
+		{``, "00:00:01:15", "00:00:02:00"},
+		{``, "45f", "60f"},
+		{`ttp:frameRate="10"`, "00:00:01:05", "20f"},
+		{`ttp:frameRate="10"`, "15t", "20t"},
+		{`ttp:tickRate="4"`, "6t", "8t"},
+	} {
+		s, err := astisub.ReadFromTTML(strings.NewReader(`<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ` + v.attrs + `><body><div><p begin="` + v.begin + `" end="` + v.end + `">a</p></div></body></tt>`))
+		assert.NoError(t, err, v)
+		assert.Equal(t, 1500*time.Millisecond, s.Items[0].StartAt, v)
+		assert.Equal(t, 2*time.Second, s.Items[0].EndAt, v)
+	}
+
+	// Without any rate, a tick is a second
+	s, err := astisub.ReadFromTTML(strings.NewReader(`<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="1t" end="3t">a</p></div></body></tt>`))
+	assert.NoError(t, err)
+	assert.Equal(t, time.Second, s.Items[0].StartAt)
+	assert.Equal(t, 3*time.Second, s.Items[0].EndAt)
+}

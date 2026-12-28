@@ -435,6 +435,18 @@ func ReadFromTTML(i io.Reader) (o *Subtitles, err error) {
 		o.Regions[r.ID] = r
 	}
 
+	// Get rates, using the defaults of the spec if they're not specified
+	// https://www.w3.org/TR/ttml1/#parameter-attribute-tickRate
+	framerate, tickrate := ttml.Framerate, ttml.Tickrate
+	if tickrate <= 0 {
+		if tickrate = framerate; tickrate <= 0 {
+			tickrate = 1
+		}
+	}
+	if framerate <= 0 {
+		framerate = 30
+	}
+
 	// Loop through subtitles
 	bodyInlineStyle := ttml.Body.TTMLInStyleAttributes.styleAttributes()
 	for _, div := range ttml.Body.Divs {
@@ -464,8 +476,8 @@ func ReadFromTTML(i io.Reader) (o *Subtitles, err error) {
 			// Init item
 			for _, d := range []*TTMLInDuration{ts.Begin, ts.Duration, ts.End} {
 				if d != nil {
-					d.framerate = ttml.Framerate
-					d.tickrate = ttml.Tickrate
+					d.framerate = framerate
+					d.tickrate = tickrate
 				}
 			}
 
