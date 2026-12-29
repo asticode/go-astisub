@@ -22,13 +22,8 @@ var (
 )
 
 // parseDurationSRT parses an .srt duration
-func parseDurationSRT(i string) (d time.Duration, err error) {
-	for _, s := range []string{",", ".", ":"} {
-		if d, err = parseDuration(i, s, 3); err == nil {
-			return
-		}
-	}
-	return
+func parseDurationSRT(i string) (time.Duration, error) {
+	return parseDuration(i)
 }
 
 // parseTimeBoundariesLineSRT parses a line holding time boundaries. ok is false

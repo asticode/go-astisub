@@ -37,9 +37,8 @@ var ttmlLanguageMapping = astikit.NewBiMap().
 
 // TTML Clock Time Frames and Offset Time
 var (
-	ttmlRegexpClockTimeFraction = regexp.MustCompile(`^(\d+:\d+:\d+)\.(\d+)$`)
-	ttmlRegexpClockTimeFrames   = regexp.MustCompile(`^(\d+:\d+:\d+):(\d+)$`)
-	ttmlRegexpOffsetTime        = regexp.MustCompile(`^(\d+(\.\d+)?)(h|m|s|ms|f|t)$`)
+	ttmlRegexpClockTimeFrames = regexp.MustCompile(`^(\d+:\d+:\d+):(\d+)$`)
+	ttmlRegexpOffsetTime      = regexp.MustCompile(`^(\d+(\.\d+)?)(h|m|s|ms|f|t)$`)
 )
 
 type TTMLInBodyDiv struct {
@@ -343,26 +342,7 @@ func (d *TTMLInDuration) UnmarshalText(i []byte) (err error) {
 		text = matches[1]
 	}
 
-	// Extract clock time fraction
-	var fraction time.Duration
-	if matches := ttmlRegexpClockTimeFraction.FindStringSubmatch(text); matches != nil {
-		// Parse fraction, digits after the nanoseconds are ignored
-		var s = (matches[2] + "00000000")[:9]
-		var nanoseconds int
-		if nanoseconds, err = strconv.Atoi(s); err != nil {
-			err = fmt.Errorf("astisub: atoi %s failed: %w", s, err)
-			return
-		}
-		fraction = time.Duration(nanoseconds)
-
-		// Update text
-		text = matches[1]
-	}
-
-	if d.d, err = parseDuration(text, ".", 3); err != nil {
-		return
-	}
-	d.d += fraction
+	d.d, err = parseDuration(text)
 	return
 }
 

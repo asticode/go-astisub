@@ -72,7 +72,7 @@ func (p *WebVTTPosition) String() string {
 
 // parseDurationWebVTT parses a .vtt duration
 func parseDurationWebVTT(i string) (time.Duration, error) {
-	return parseDuration(i, ".", 3)
+	return parseDuration(i)
 }
 
 // WebVTTTimestampMap is a structure for storing timestamps for WEBVTT's
