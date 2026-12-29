@@ -300,15 +300,26 @@ func ReadFromSTL(i io.Reader, opts STLOptions) (o *Subtitles, err error) {
 func readNBytes(i io.Reader, c int) (o []byte, err error) {
 	o = make([]byte, c)
 	var n int
-	if n, err = i.Read(o); err != nil || n != len(o) {
-		if err != nil {
-			if err == io.EOF {
-				return
-			}
-			err = fmt.Errorf("astisub: reading %d bytes failed: %w", c, err)
+	for n < c && err == nil {
+		var r int
+		r, err = i.Read(o[n:])
+		n += r
+	}
+	if err == io.EOF {
+		// The last bytes can be returned together with io.EOF
+		if n == c {
+			err = nil
 			return
 		}
-		err = fmt.Errorf("astisub: read %d bytes, should have read %d", n, c)
+		// Nothing left to read
+		if n == 0 {
+			return
+		}
+		err = fmt.Errorf("astisub: read %d bytes, should have read %d: %w", n, c, io.ErrUnexpectedEOF)
+		return
+	}
+	if err != nil {
+		err = fmt.Errorf("astisub: reading %d bytes failed: %w", c, err)
 		return
 	}
 	return
