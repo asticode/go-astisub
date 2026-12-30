@@ -3,6 +3,7 @@ package astisub_test
 import (
 	"bytes"
 	"io/ioutil"
+	"strings"
 	"testing"
 	"time"
 
@@ -162,4 +163,35 @@ Dialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,Hello {\i1}world{\i0}!`)))
 	w := &bytes.Buffer{}
 	assert.NoError(t, s.WriteToSSA(w))
 	assert.Contains(t, w.String(), `,Hello {\i1}world{\i0}!`)
+}
+
+func TestSSAStyleBoolFlags(t *testing.T) {
+	const header = "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\n" +
+		"Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, Strikeout, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+	const footer = "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +
+		"Dialogue: 0,0:00:01.00,0:00:02.00,S,,0,0,0,,hi\n"
+	for name, flag := range map[string]string{"minus one": "-1", "one": "1", "zero": "0"} {
+		t.Run(name, func(t *testing.T) {
+			want := flag != "0"
+			in := header + "Style: S,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000," +
+				flag + "," + flag + "," + flag + "," + flag + ",100,100,0,0,1,2,2,2,10,10,10,1\n" + footer
+			s, err := astisub.ReadFromSSA(strings.NewReader(in))
+			assert.NoError(t, err)
+			check := func(s *astisub.Subtitles) {
+				a := s.Styles["S"].InlineStyle
+				assert.Equal(t, want, *a.SSABold)
+				assert.Equal(t, want, *a.SSAItalic)
+				assert.Equal(t, want, *a.SSAUnderline)
+				assert.Equal(t, want, *a.SSAStrikeout)
+			}
+			check(s)
+
+			// Round trip
+			w := &bytes.Buffer{}
+			assert.NoError(t, s.WriteToSSA(w))
+			s, err = astisub.ReadFromSSA(w)
+			assert.NoError(t, err)
+			check(s)
+		})
+	}
 }
