@@ -632,3 +632,32 @@ func TestWebVTTSkipsCueWithMalformedTiming(t *testing.T) {
 		})
 	}
 }
+
+func TestWebVTTShiftInlineTimestamps(t *testing.T) {
+	const in = "WEBVTT\n\n1\n00:00:10.000 --> 00:00:14.000\nHello <00:00:11.000>big <00:00:12.000>world\n"
+
+	for _, v := range []struct {
+		name string
+		fn   func(s *astisub.Subtitles)
+		out  string
+	}{
+		{"add", func(s *astisub.Subtitles) { s.Add(2 * time.Second) }, "WEBVTT\n\n1\n00:00:12.000 --> 00:00:16.000\nHello <00:00:13.000>big <00:00:14.000>world\n"},
+		{"before the start", func(s *astisub.Subtitles) { s.Add(-11500 * time.Millisecond) }, "WEBVTT\n\n1\n00:00:00.000 --> 00:00:02.500\nHello big <00:00:00.500>world\n"},
+		{"linear correction", func(s *astisub.Subtitles) {
+			s.ApplyLinearCorrection(time.Second, 2*time.Second, 2*time.Second, 4*time.Second)
+		}, "WEBVTT\n\n1\n00:00:20.000 --> 00:00:28.000\nHello <00:00:22.000>big <00:00:24.000>world\n"},
+		{"fragmented", func(s *astisub.Subtitles) {
+			s.Fragment(12 * time.Second)
+			s.Add(2 * time.Second)
+		}, "WEBVTT\n\n1\n00:00:12.000 --> 00:00:14.000\nHello <00:00:13.000>big <00:00:14.000>world\n\n2\n00:00:14.000 --> 00:00:16.000\nHello <00:00:13.000>big <00:00:14.000>world\n"},
+	} {
+		t.Run(v.name, func(t *testing.T) {
+			s, err := astisub.ReadFromWebVTT(strings.NewReader(in))
+			require.NoError(t, err)
+			v.fn(s)
+			w := &bytes.Buffer{}
+			require.NoError(t, s.WriteToWebVTT(w))
+			assert.Equal(t, v.out, w.String())
+		})
+	}
+}

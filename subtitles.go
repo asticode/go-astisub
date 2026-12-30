@@ -874,14 +874,26 @@ type LineItem struct {
 
 // Add adds a duration to each time boundaries. As in the time package, duration can be negative.
 func (s *Subtitles) Add(d time.Duration) {
-	for idx := 0; idx < len(s.Items); idx++ {
-		s.Items[idx].EndAt += d
-		s.Items[idx].StartAt += d
-		if s.Items[idx].EndAt <= 0 && s.Items[idx].StartAt <= 0 {
-			s.Items = append(s.Items[:idx], s.Items[idx+1:]...)
-			idx--
-		} else if s.Items[idx].StartAt <= 0 {
-			s.Items[idx].StartAt = time.Duration(0)
+	for idxItem := 0; idxItem < len(s.Items); idxItem++ {
+		s.Items[idxItem].EndAt += d
+		s.Items[idxItem].StartAt += d
+		for idxLine := range s.Items[idxItem].Lines {
+			for idxLineItem := range s.Items[idxItem].Lines[idxLine].Items {
+				// 0 means the line item has no start at
+				if startAt := s.Items[idxItem].Lines[idxLine].Items[idxLineItem].StartAt; startAt != 0 {
+					// The text is already visible when the item starts, it doesn't need a start at anymore
+					if startAt += d; startAt < 0 {
+						startAt = 0
+					}
+					s.Items[idxItem].Lines[idxLine].Items[idxLineItem].StartAt = startAt
+				}
+			}
+		}
+		if s.Items[idxItem].EndAt <= 0 && s.Items[idxItem].StartAt <= 0 {
+			s.Items = append(s.Items[:idxItem], s.Items[idxItem+1:]...)
+			idxItem--
+		} else if s.Items[idxItem].StartAt <= 0 {
+			s.Items[idxItem].StartAt = time.Duration(0)
 		}
 	}
 }
@@ -978,6 +990,14 @@ func (s *Subtitles) Fragment(f time.Duration) {
 				newSub.EndAt = fragmentEndAt
 			default:
 				continue
+			}
+
+			// Copy lines and line items slices
+			newSub.Lines = make([]Line, len(sub.Lines))
+			for idxLine, l := range sub.Lines {
+				newSub.Lines[idxLine] = l
+				newSub.Lines[idxLine].Items = make([]LineItem, len(l.Items))
+				copy(newSub.Lines[idxLine].Items, l.Items)
 			}
 
 			// Insert new sub
@@ -1148,9 +1168,17 @@ func (s *Subtitles) ApplyLinearCorrection(actual1, desired1, actual2, desired2 t
 	b := time.Duration(float64(desired1) - a*float64(actual1))
 
 	// Loop through items
-	for idx := range s.Items {
-		s.Items[idx].EndAt = time.Duration(a*float64(s.Items[idx].EndAt)) + b
-		s.Items[idx].StartAt = time.Duration(a*float64(s.Items[idx].StartAt)) + b
+	for idxItem := range s.Items {
+		s.Items[idxItem].EndAt = time.Duration(a*float64(s.Items[idxItem].EndAt)) + b
+		s.Items[idxItem].StartAt = time.Duration(a*float64(s.Items[idxItem].StartAt)) + b
+		for idxLine := range s.Items[idxItem].Lines {
+			for idxLineItem := range s.Items[idxItem].Lines[idxLine].Items {
+				// 0 means the line item has no start at
+				if startAt := s.Items[idxItem].Lines[idxLine].Items[idxLineItem].StartAt; startAt != 0 {
+					s.Items[idxItem].Lines[idxLine].Items[idxLineItem].StartAt = time.Duration(a*float64(startAt)) + b
+				}
+			}
+		}
 	}
 }
 
