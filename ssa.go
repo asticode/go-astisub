@@ -115,7 +115,7 @@ const (
 	ssaStyleFormatNameSecondaryColour = "SecondaryColour"
 	ssaStyleFormatNameShadow          = "Shadow"
 	ssaStyleFormatNameSpacing         = "Spacing"
-	ssaStyleFormatNameStrikeout       = "Strikeout"
+	ssaStyleFormatNameStrikeout       = "StrikeOut"
 	ssaStyleFormatNameTertiaryColour  = "TertiaryColour"
 	ssaStyleFormatNameUnderline       = "Underline"
 )
@@ -214,6 +214,11 @@ func ReadFromSSAWithOptions(i io.Reader, opts SSAOptions) (o *Subtitles, err err
 			if header == "Format" {
 				for idx, item := range strings.Split(content, ",") {
 					format[idx] = strings.TrimSpace(item)
+
+					// Previous versions wrote "Strikeout"
+					if strings.EqualFold(format[idx], ssaStyleFormatNameStrikeout) {
+						format[idx] = ssaStyleFormatNameStrikeout
+					}
 				}
 			} else {
 				// No format provided
