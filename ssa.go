@@ -1168,7 +1168,7 @@ func (e *ssaEvent) string(format []string) string {
 
 // parseDurationSSA parses an .ssa duration
 func parseDurationSSA(i string) (time.Duration, error) {
-	return parseDuration(i, ".", 3)
+	return parseDuration(i)
 }
 
 // WriteToSSA writes subtitles in .ssa format

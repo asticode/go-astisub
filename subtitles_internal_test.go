@@ -48,28 +48,24 @@ func TestColorHTMLRoundTrip(t *testing.T) {
 }
 
 func TestParseDuration(t *testing.T) {
-	_, err := parseDuration("12:34:56,1234", ",", 3)
-	assert.EqualError(t, err, "astisub: Invalid number of millisecond digits detected in 12:34:56,1234")
-	_, err = parseDuration("12,123", ",", 3)
+	_, err := parseDuration("12,123")
 	assert.EqualError(t, err, "astisub: No hours, minutes or seconds detected in 12,123")
-	d, err := parseDuration("12:34,123", ",", 3)
-	assert.NoError(t, err)
-	assert.Equal(t, 12*time.Minute+34*time.Second+123*time.Millisecond, d)
-	d, err = parseDuration("12:34:56,123", ",", 3)
-	assert.NoError(t, err)
-	assert.Equal(t, 12*time.Hour+34*time.Minute+56*time.Second+123*time.Millisecond, d)
-	d, err = parseDuration("12:34:56,1", ",", 3)
-	assert.NoError(t, err)
-	assert.Equal(t, 12*time.Hour+34*time.Minute+56*time.Second+100*time.Millisecond, d)
-	d, err = parseDuration("12:34:56.123", ".", 3)
-	assert.NoError(t, err)
-	assert.Equal(t, 12*time.Hour+34*time.Minute+56*time.Second+123*time.Millisecond, d)
-	d, err = parseDuration("1:23:45.67", ".", 2)
-	assert.NoError(t, err)
-	assert.Equal(t, time.Hour+23*time.Minute+45*time.Second+67*time.Millisecond, d)
-	d, err = parseDuration("1:23:45:67", ":", 2)
-	assert.NoError(t, err)
-	assert.Equal(t, time.Hour+23*time.Minute+45*time.Second+67*time.Millisecond, d)
+	for s, e := range map[string]time.Duration{
+		"12:34":                  12*time.Minute + 34*time.Second,
+		"12:34,123":              12*time.Minute + 34*time.Second + 123*time.Millisecond,
+		"12:34:56":               12*time.Hour + 34*time.Minute + 56*time.Second,
+		"12:34:56,123":           12*time.Hour + 34*time.Minute + 56*time.Second + 123*time.Millisecond,
+		"12:34:56,1":             12*time.Hour + 34*time.Minute + 56*time.Second + 100*time.Millisecond,
+		"12:34:56.123":           12*time.Hour + 34*time.Minute + 56*time.Second + 123*time.Millisecond,
+		"12:34:56:123":           12*time.Hour + 34*time.Minute + 56*time.Second + 123*time.Millisecond,
+		"1:23:45.67":             time.Hour + 23*time.Minute + 45*time.Second + 670*time.Millisecond,
+		"12:34:56.0123456":       12*time.Hour + 34*time.Minute + 56*time.Second + 12345600*time.Nanosecond,
+		"12:34:56.0123456789012": 12*time.Hour + 34*time.Minute + 56*time.Second + 12345678*time.Nanosecond,
+	} {
+		d, err := parseDuration(s)
+		assert.NoError(t, err)
+		assert.Equal(t, e, d, s)
+	}
 }
 
 func TestFormatDuration(t *testing.T) {

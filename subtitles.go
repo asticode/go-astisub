@@ -1182,33 +1182,34 @@ func (s Subtitles) Write(dst string) (err error) {
 	return
 }
 
-// parseDuration parses a duration in "00:00:00.000", "00:00:00,000" or "0:00:00:00" format
-func parseDuration(i, millisecondSep string, numberOfMillisecondDigits int) (o time.Duration, err error) {
-	// Split milliseconds
-	var parts = strings.Split(i, millisecondSep)
-	var milliseconds int
-	var s string
-	if len(parts) >= 2 {
-		// Invalid number of millisecond digits
-		s = strings.TrimSpace(parts[len(parts)-1])
-		if len(s) > 3 {
-			err = fmt.Errorf("astisub: Invalid number of millisecond digits detected in %s", i)
-			return
+// parseDuration parses a duration in "00:00:00", "00:00:00.000", "00:00:00,000" or "00:00:00:000" format. Hours are
+// optional in the first 3 formats. The fraction can have any number of digits, digits after the nanoseconds are ignored
+func parseDuration(i string) (o time.Duration, err error) {
+	// Split fraction
+	var nanoseconds int
+	var s = i
+	var idx = strings.LastIndexAny(i, ".,")
+	if idx < 0 && strings.Count(i, ":") == 3 {
+		idx = strings.LastIndex(i, ":")
+	}
+	if idx >= 0 {
+		// Only keep nanoseconds
+		s = strings.TrimSpace(i[idx+1:])
+		if len(s) > 9 {
+			s = s[:9]
 		}
 
-		// Parse milliseconds
-		if milliseconds, err = strconv.Atoi(s); err != nil {
+		// Parse nanoseconds
+		if nanoseconds, err = strconv.Atoi(s); err != nil {
 			err = fmt.Errorf("astisub: atoi of %s failed: %w", s, err)
 			return
 		}
-		milliseconds *= int(math.Pow10(numberOfMillisecondDigits - len(s)))
-		s = strings.Join(parts[:len(parts)-1], millisecondSep)
-	} else {
-		s = i
+		nanoseconds *= int(math.Pow10(9 - len(s)))
+		s = i[:idx]
 	}
 
 	// Split hours, minutes and seconds
-	parts = strings.Split(strings.TrimSpace(s), ":")
+	var parts = strings.Split(strings.TrimSpace(s), ":")
 	var partSeconds, partMinutes, partHours string
 	if len(parts) == 2 {
 		partSeconds = parts[1]
@@ -1249,7 +1250,7 @@ func parseDuration(i, millisecondSep string, numberOfMillisecondDigits int) (o t
 	}
 
 	// Generate output
-	o = time.Duration(milliseconds)*time.Millisecond + time.Duration(seconds)*time.Second + time.Duration(minutes)*time.Minute + time.Duration(hours)*time.Hour
+	o = time.Duration(nanoseconds) + time.Duration(seconds)*time.Second + time.Duration(minutes)*time.Minute + time.Duration(hours)*time.Hour
 	return
 }
 
