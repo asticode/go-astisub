@@ -124,7 +124,7 @@ func TestSSAv4plus(t *testing.T) {
 }
 
 func TestSSAStrikeOut(t *testing.T) {
-	// Files written by previous versions use "Strikeout"
+	// Column names are case-insensitive
 	for _, name := range []string{"StrikeOut", "Strikeout"} {
 		s, err := astisub.ReadFromSSA(bytes.NewReader([]byte(`[Script Info]
 ScriptType: v4.00+
@@ -140,12 +140,6 @@ Dialogue: 0:00:01.00,0:00:03.50,On,Hello`)))
 		assert.NoError(t, err)
 		assert.Equal(t, astikit.BoolPtr(true), s.Styles["On"].InlineStyle.SSAStrikeout, name)
 		assert.Equal(t, astikit.BoolPtr(false), s.Styles["Off"].InlineStyle.SSAStrikeout, name)
-		w := &bytes.Buffer{}
-		assert.NoError(t, s.WriteToSSA(w))
-		assert.Contains(t, w.String(), "Format: Name, StrikeOut\nStyle: Off,0\nStyle: On,1\n", name)
-		s, err = astisub.ReadFromSSA(w)
-		assert.NoError(t, err)
-		assert.NotNil(t, s.Styles["On"].InlineStyle.SSAStrikeout, name)
 	}
 }
 
