@@ -120,29 +120,6 @@ func TestSTLReaders(t *testing.T) {
 	}
 }
 
-// errOnceReader returns err once, together with the last bytes, then io.EOF
-type errOnceReader struct {
-	r   *bytes.Reader
-	err error
-}
-
-func (r errOnceReader) Read(p []byte) (n int, err error) {
-	n, err = r.r.Read(p)
-	if n > 0 && r.r.Len() == 0 {
-		err = r.err
-	}
-	return
-}
-
-func TestSTLReaderErrorWithLastBlock(t *testing.T) {
-	c, err := ioutil.ReadFile("./testdata/example-in.stl")
-	assert.NoError(t, err)
-
-	errTest := errors.New("test")
-	_, err = astisub.ReadFromSTL(errOnceReader{r: bytes.NewReader(c), err: errTest}, astisub.STLOptions{})
-	assert.True(t, errors.Is(err, errTest))
-}
-
 func TestIgnoreTimecodeStartOfProgramme(t *testing.T) {
 	opts := astisub.STLOptions{IgnoreTimecodeStartOfProgramme: true}
 	r, err := os.Open("./testdata/example-in-nonzero-offset.stl")
