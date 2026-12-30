@@ -123,8 +123,7 @@ func TestSSAv4plus(t *testing.T) {
 	assert.Equal(t, string(c), w.String())
 }
 
-func TestSSAStrikeOut(t *testing.T) {
-	// Column names are case-insensitive
+func TestSSAStyleFormatNameCaseInsensitive(t *testing.T) {
 	for _, name := range []string{"StrikeOut", "Strikeout"} {
 		s, err := astisub.ReadFromSSA(bytes.NewReader([]byte(`[Script Info]
 ScriptType: v4.00+

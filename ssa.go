@@ -550,7 +550,7 @@ func newSSAStyleFromString(content string, format map[int]string) (s *ssaStyle, 
 			return
 		}
 
-		// Bool
+		// Check attribute name
 		if bold, italic, strikeout, underline :=
 			strings.EqualFold(attr, ssaStyleFormatNameBold),
 			strings.EqualFold(attr, ssaStyleFormatNameItalic),
@@ -658,7 +658,6 @@ func newSSAStyleFromString(content string, format map[int]string) (s *ssaStyle, 
 		} else if fontName, name :=
 			strings.EqualFold(attr, ssaStyleFormatNameFontName),
 			strings.EqualFold(attr, ssaStyleFormatNameName); fontName || name {
-			// String
 			switch {
 			case fontName:
 				s.fontName = item
