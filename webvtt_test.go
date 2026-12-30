@@ -129,6 +129,23 @@ NOTE this a example with voicename
 `, b.String())
 }
 
+func TestWebVTTEndTags(t *testing.T) {
+	for _, tt := range []struct{ give, want string }{
+		{"<i><v Bob>Hi</v> there</i> you", "<v Bob><i>Hi there</i> you"},               // <v> is not in the stack
+		{"<ruby>a<rt>b</ruby> c", "<ruby>a<rt>b</rt></ruby> c"},                        // </rt> can be omitted
+		{"<b><ruby>a<rt>b</b> c</rt></ruby> d", "<b><ruby>a<rt>b c</rt></ruby> d</b>"}, // <ruby> has to be closed first
+		{"<b><i>a</b> b</i> c", "<b><i>a b</i> c</b>"},                                 // <i> has to be closed first
+		{"<b>a<custom>b</b> c", "<b>a<custom>b</custom></b> c"},                        // tag that is not in the spec
+	} {
+		s, err := astisub.ReadFromWebVTT(strings.NewReader("WEBVTT\n\n1\n00:01:00.000 --> 00:02:00.000\n" + tt.give + "\n"))
+		require.NoError(t, err)
+
+		b := &bytes.Buffer{}
+		require.NoError(t, s.WriteToWebVTT(b))
+		assert.Equal(t, "WEBVTT\n\n1\n00:01:00.000 --> 00:02:00.000\n"+tt.want+"\n", b.String())
+	}
+}
+
 func TestWebVTTWithTimestampMap(t *testing.T) {
 	testData := `WEBVTT
 	X-TIMESTAMP-MAP=MPEGTS:180000, LOCAL:00:00:00.000

@@ -460,9 +460,8 @@ func parseTextWebVTT(i string, sa *StyleAttributes) (o Line) {
 
 		switch t {
 		case html.EndTagToken:
-			// Pop the top of stack if we meet end tag
-			if len(sa.WebVTTTags) > 0 {
-				sa.WebVTTTags = sa.WebVTTTags[:len(sa.WebVTTTags)-1]
+			if matches := webVTTRegexpTag.FindStringSubmatch(string(tr.Raw())); len(matches) > 2 {
+				sa.closeWebVTTTag(matches[2])
 			}
 		case html.StartTagToken:
 			if matches := webVTTRegexpTag.FindStringSubmatch(string(tr.Raw())); len(matches) > 4 {
@@ -516,6 +515,21 @@ func parseTextWebVTT(i string, sa *StyleAttributes) (o Line) {
 		}
 	}
 	return
+}
+
+// closeWebVTTTag removes the tag closed by an end tag from the stack, and the tags inside it.
+// As in the WebVTT spec, an end tag is ignored if another tag has to be closed first. That's not the case of <rt>,
+// since </rt> can be omitted before </ruby>, and of tags that are not in the spec.
+func (sa *StyleAttributes) closeWebVTTTag(name string) {
+	for i := len(sa.WebVTTTags) - 1; i >= 0; i-- {
+		switch sa.WebVTTTags[i].Name {
+		case name:
+			sa.WebVTTTags = sa.WebVTTTags[:i]
+			return
+		case "b", "c", "i", "lang", "ruby", "u":
+			return
+		}
+	}
 }
 
 // parseTextWebVTTTextToken parses a text token. startAt is the inline timestamp right before the token, if any,
