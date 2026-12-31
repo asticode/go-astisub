@@ -123,6 +123,25 @@ func TestSSAv4plus(t *testing.T) {
 	assert.Equal(t, string(c), w.String())
 }
 
+func TestSSAStyleFormatNameCaseInsensitive(t *testing.T) {
+	for _, name := range []string{"StrikeOut", "Strikeout"} {
+		s, err := astisub.ReadFromSSA(bytes.NewReader([]byte(`[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, ` + name + `
+Style: On,-1
+Style: Off,0
+
+[Events]
+Format: Start, End, Style, Text
+Dialogue: 0:00:01.00,0:00:03.50,On,Hello`)))
+		assert.NoError(t, err)
+		assert.Equal(t, astikit.BoolPtr(true), s.Styles["On"].InlineStyle.SSAStrikeout, name)
+		assert.Equal(t, astikit.BoolPtr(false), s.Styles["Off"].InlineStyle.SSAStrikeout, name)
+	}
+}
+
 func TestWriteToSSANilMetadata(t *testing.T) {
 	// Metadata intentionally left nil
 	s := &astisub.Subtitles{

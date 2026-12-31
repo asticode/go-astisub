@@ -550,25 +550,29 @@ func newSSAStyleFromString(content string, format map[int]string) (s *ssaStyle, 
 			return
 		}
 
-		// Switch on attribute name
-		switch attr {
-		// Bool
-		case ssaStyleFormatNameBold, ssaStyleFormatNameItalic, ssaStyleFormatNameStrikeout,
-			ssaStyleFormatNameUnderline:
+		// Check attribute name
+		if bold, italic, strikeout, underline :=
+			strings.EqualFold(attr, ssaStyleFormatNameBold),
+			strings.EqualFold(attr, ssaStyleFormatNameItalic),
+			strings.EqualFold(attr, ssaStyleFormatNameStrikeout),
+			strings.EqualFold(attr, ssaStyleFormatNameUnderline); bold || italic || strikeout || underline {
 			var b = item == "-1"
-			switch attr {
-			case ssaStyleFormatNameBold:
+			switch {
+			case bold:
 				s.bold = astikit.BoolPtr(b)
-			case ssaStyleFormatNameItalic:
+			case italic:
 				s.italic = astikit.BoolPtr(b)
-			case ssaStyleFormatNameStrikeout:
+			case strikeout:
 				s.strikeout = astikit.BoolPtr(b)
-			case ssaStyleFormatNameUnderline:
+			case underline:
 				s.underline = astikit.BoolPtr(b)
 			}
-		// Color
-		case ssaStyleFormatNamePrimaryColour, ssaStyleFormatNameSecondaryColour,
-			ssaStyleFormatNameTertiaryColour, ssaStyleFormatNameOutlineColour, ssaStyleFormatNameBackColour:
+		} else if primaryColour, secondaryColour, tertiaryColour, outlineColour, backColour :=
+			strings.EqualFold(attr, ssaStyleFormatNamePrimaryColour),
+			strings.EqualFold(attr, ssaStyleFormatNameSecondaryColour),
+			strings.EqualFold(attr, ssaStyleFormatNameTertiaryColour),
+			strings.EqualFold(attr, ssaStyleFormatNameOutlineColour),
+			strings.EqualFold(attr, ssaStyleFormatNameBackColour); primaryColour || secondaryColour || tertiaryColour || outlineColour || backColour {
 			// Build color
 			var c *Color
 			if c, err = newColorFromSSAColor(item); err != nil {
@@ -577,20 +581,25 @@ func newSSAStyleFromString(content string, format map[int]string) (s *ssaStyle, 
 			}
 
 			// Set color
-			switch attr {
-			case ssaStyleFormatNameBackColour:
+			switch {
+			case backColour:
 				s.backColour = c
-			case ssaStyleFormatNamePrimaryColour:
+			case primaryColour:
 				s.primaryColour = c
-			case ssaStyleFormatNameSecondaryColour:
+			case secondaryColour:
 				s.secondaryColour = c
-			case ssaStyleFormatNameTertiaryColour, ssaStyleFormatNameOutlineColour:
+			case tertiaryColour, outlineColour:
 				s.outlineColour = c
 			}
-		// Float
-		case ssaStyleFormatNameAlphaLevel, ssaStyleFormatNameAngle, ssaStyleFormatNameFontSize,
-			ssaStyleFormatNameScaleX, ssaStyleFormatNameScaleY,
-			ssaStyleFormatNameOutline, ssaStyleFormatNameShadow, ssaStyleFormatNameSpacing:
+		} else if alphaLevel, angle, fontSize, scaleX, scaleY, outline, shadow, spacing :=
+			strings.EqualFold(attr, ssaStyleFormatNameAlphaLevel),
+			strings.EqualFold(attr, ssaStyleFormatNameAngle),
+			strings.EqualFold(attr, ssaStyleFormatNameFontSize),
+			strings.EqualFold(attr, ssaStyleFormatNameScaleX),
+			strings.EqualFold(attr, ssaStyleFormatNameScaleY),
+			strings.EqualFold(attr, ssaStyleFormatNameOutline),
+			strings.EqualFold(attr, ssaStyleFormatNameShadow),
+			strings.EqualFold(attr, ssaStyleFormatNameSpacing); alphaLevel || angle || fontSize || scaleX || scaleY || outline || shadow || spacing {
 			// Parse float
 			var f float64
 			if f, err = strconv.ParseFloat(item, 64); err != nil {
@@ -599,27 +608,31 @@ func newSSAStyleFromString(content string, format map[int]string) (s *ssaStyle, 
 			}
 
 			// Set float
-			switch attr {
-			case ssaStyleFormatNameAlphaLevel:
+			switch {
+			case alphaLevel:
 				s.alphaLevel = astikit.Float64Ptr(f)
-			case ssaStyleFormatNameAngle:
+			case angle:
 				s.angle = astikit.Float64Ptr(f)
-			case ssaStyleFormatNameFontSize:
+			case fontSize:
 				s.fontSize = astikit.Float64Ptr(f)
-			case ssaStyleFormatNameScaleX:
+			case scaleX:
 				s.scaleX = astikit.Float64Ptr(f)
-			case ssaStyleFormatNameScaleY:
+			case scaleY:
 				s.scaleY = astikit.Float64Ptr(f)
-			case ssaStyleFormatNameOutline:
+			case outline:
 				s.outline = astikit.Float64Ptr(f)
-			case ssaStyleFormatNameShadow:
+			case shadow:
 				s.shadow = astikit.Float64Ptr(f)
-			case ssaStyleFormatNameSpacing:
+			case spacing:
 				s.spacing = astikit.Float64Ptr(f)
 			}
-		// Int
-		case ssaStyleFormatNameAlignment, ssaStyleFormatNameBorderStyle, ssaStyleFormatNameEncoding,
-			ssaStyleFormatNameMarginL, ssaStyleFormatNameMarginR, ssaStyleFormatNameMarginV:
+		} else if alignment, borderStyle, encoding, marginL, marginR, marginV :=
+			strings.EqualFold(attr, ssaStyleFormatNameAlignment),
+			strings.EqualFold(attr, ssaStyleFormatNameBorderStyle),
+			strings.EqualFold(attr, ssaStyleFormatNameEncoding),
+			strings.EqualFold(attr, ssaStyleFormatNameMarginL),
+			strings.EqualFold(attr, ssaStyleFormatNameMarginR),
+			strings.EqualFold(attr, ssaStyleFormatNameMarginV); alignment || borderStyle || encoding || marginL || marginR || marginV {
 			// Parse int
 			var i int
 			if i, err = strconv.Atoi(item); err != nil {
@@ -628,26 +641,27 @@ func newSSAStyleFromString(content string, format map[int]string) (s *ssaStyle, 
 			}
 
 			// Set int
-			switch attr {
-			case ssaStyleFormatNameAlignment:
+			switch {
+			case alignment:
 				s.alignment = astikit.IntPtr(i)
-			case ssaStyleFormatNameBorderStyle:
+			case borderStyle:
 				s.borderStyle = astikit.IntPtr(i)
-			case ssaStyleFormatNameEncoding:
+			case encoding:
 				s.encoding = astikit.IntPtr(i)
-			case ssaStyleFormatNameMarginL:
+			case marginL:
 				s.marginLeft = astikit.IntPtr(i)
-			case ssaStyleFormatNameMarginR:
+			case marginR:
 				s.marginRight = astikit.IntPtr(i)
-			case ssaStyleFormatNameMarginV:
+			case marginV:
 				s.marginVertical = astikit.IntPtr(i)
 			}
-		// String
-		case ssaStyleFormatNameFontName, ssaStyleFormatNameName:
-			switch attr {
-			case ssaStyleFormatNameFontName:
+		} else if fontName, name :=
+			strings.EqualFold(attr, ssaStyleFormatNameFontName),
+			strings.EqualFold(attr, ssaStyleFormatNameName); fontName || name {
+			switch {
+			case fontName:
 				s.fontName = item
-			case ssaStyleFormatNameName:
+			case name:
 				s.name = item
 			}
 		}
