@@ -223,6 +223,12 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 		if strings.HasPrefix(line, "NOTE ") && !inCue {
 			blockName = webvttBlockNameComment
 			comments = append(comments, strings.TrimPrefix(line, "NOTE "))
+		} else if (line == "NOTE" || strings.HasPrefix(line, "NOTE\t")) && !inCue && blockName != webvttBlockNameComment {
+			// NOTE can also be followed by a new line or a tab
+			blockName = webvttBlockNameComment
+			if comment := strings.TrimSpace(strings.TrimPrefix(line, "NOTE")); comment != "" {
+				comments = append(comments, comment)
+			}
 		} else if len(line) == 0 {
 			// Empty line
 			// A line of only spaces before a cue's text does not end the cue: YouTube's captions start with one
