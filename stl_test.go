@@ -2,9 +2,12 @@ package astisub_test
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"io/ioutil"
 	"os"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/asticode/go-astikit"
@@ -83,6 +86,38 @@ func TestOPNSTL(t *testing.T) {
 	err = s.WriteToSTL(w)
 	assert.NoError(t, err)
 	assert.Equal(t, string(c), w.String())
+}
+
+func TestSTLReaders(t *testing.T) {
+	c, err := ioutil.ReadFile("./testdata/example-in.stl")
+	assert.NoError(t, err)
+
+	for _, v := range []struct {
+		name string
+		wrap func(io.Reader) io.Reader
+	}{
+		{"full reads", func(r io.Reader) io.Reader { return r }},
+		{"one byte per read", iotest.OneByteReader},
+		{"last bytes returned with io.EOF", iotest.DataErrReader},
+	} {
+		t.Run(v.name, func(t *testing.T) {
+			s, err := astisub.ReadFromSTL(v.wrap(bytes.NewReader(c)), astisub.STLOptions{})
+			assert.NoError(t, err)
+			assertSubtitleItems(t, s)
+
+			// A partial last block is an error
+			_, err = astisub.ReadFromSTL(v.wrap(bytes.NewReader(c[:len(c)-28])), astisub.STLOptions{})
+			assert.True(t, errors.Is(err, io.ErrUnexpectedEOF))
+
+			// So is a partial GSI block
+			_, err = astisub.ReadFromSTL(v.wrap(bytes.NewReader(c[:100])), astisub.STLOptions{})
+			assert.True(t, errors.Is(err, io.ErrUnexpectedEOF))
+
+			// No content
+			_, err = astisub.ReadFromSTL(v.wrap(bytes.NewReader(nil)), astisub.STLOptions{})
+			assert.Equal(t, io.EOF, err)
+		})
+	}
 }
 
 func TestIgnoreTimecodeStartOfProgramme(t *testing.T) {
