@@ -220,11 +220,8 @@ func ReadFromWebVTT(i io.Reader) (o *Subtitles, err error) {
 		inCue := blockName == webvttBlockNameText
 
 		// Comment
-		if strings.HasPrefix(line, "NOTE ") && !inCue {
-			blockName = webvttBlockNameComment
-			comments = append(comments, strings.TrimPrefix(line, "NOTE "))
-		} else if (line == "NOTE" || strings.HasPrefix(line, "NOTE\t")) && !inCue && blockName != webvttBlockNameComment {
-			// NOTE can also be followed by a new line or a tab
+		// Inside a comment, only "NOTE " starts a new one
+		if !inCue && (strings.HasPrefix(line, "NOTE ") || (blockName != webvttBlockNameComment && (line == "NOTE" || strings.HasPrefix(line, "NOTE\t")))) {
 			blockName = webvttBlockNameComment
 			if comment := strings.TrimSpace(strings.TrimPrefix(line, "NOTE")); comment != "" {
 				comments = append(comments, comment)
