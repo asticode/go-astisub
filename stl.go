@@ -963,6 +963,9 @@ func (s Subtitles) WriteToSTL(o io.Writer) (err error) {
 		return
 	}
 
+	// SSA drawings are not text
+	s.Items = s.withoutSSADrawings()
+
 	// Write GSI block
 	var g = newGSIBlock(s)
 	if _, err = o.Write(g.bytes()); err != nil {
