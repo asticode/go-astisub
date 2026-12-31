@@ -61,6 +61,58 @@ func splitSSAOverrides(t string) (o []ssaOverridePart) {
 	return
 }
 
+// withoutSSADrawings returns the items as formats without drawings have to write them. The
+// text following `\p1` is drawing commands, not text to show, until `\p0` or the end of the
+// event, `\r` doesn't end it. A line, then an item, left without text by this is left out
+func (s Subtitles) withoutSSADrawings() (o []*Item) {
+	for _, item := range s.Items {
+		var drawing, removed, hasText bool
+		var lines []Line
+		for _, l := range item.Lines {
+			var items []LineItem
+			var removedFromLine bool
+			for _, li := range l.Items {
+				if li.InlineStyle != nil {
+					drawing = ssaOverrideDrawing(li.InlineStyle.SSAEffect, drawing)
+				}
+				if drawing {
+					removed, removedFromLine = true, true
+					continue
+				}
+				items = append(items, li)
+			}
+			l.Items = items
+			blank := strings.TrimSpace(l.String()) == ""
+			if blank && removedFromLine {
+				continue
+			}
+			hasText = hasText || !blank
+			lines = append(lines, l)
+		}
+		if removed {
+			if !hasText {
+				continue
+			}
+			c := *item
+			c.Lines = lines
+			item = &c
+		}
+		o = append(o, item)
+	}
+	return
+}
+
+// ssaOverrideDrawing returns whether the text following the effect is in drawing mode
+func ssaOverrideDrawing(effect string, current bool) bool {
+	for _, m := range ssaRegexpOverrideTag.FindAllStringSubmatch(effect, -1) {
+		if m[1] == "p" {
+			v, _ := strconv.ParseFloat(ssaRegexpOverrideNumber.FindString(strings.TrimSpace(m[2])), 64)
+			current = v >= 1
+		}
+	}
+	return current
+}
+
 // applySRTOverrideTags updates the srt style attributes with the tags. The tags srt
 // cannot represent (positioning, karaoke, animations, fonts, ...) are ignored
 func applySRTOverrideTags(sa *StyleAttributes, tags []ssaOverrideTag) {

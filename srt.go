@@ -1,6 +1,7 @@
 package astisub
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"strconv"
@@ -242,6 +243,9 @@ func (s Subtitles) WriteToSRT(o io.Writer) (err error) {
 		return
 	}
 
+	// SSA drawings are not text
+	s.Items = s.withoutSSADrawings()
+
 	// Add BOM header
 	var c []byte
 	c = append(c, BytesBOM...)
@@ -271,7 +275,7 @@ func (s Subtitles) WriteToSRT(o io.Writer) (err error) {
 	}
 
 	// Remove last new line
-	c = c[:len(c)-1]
+	c = bytes.TrimSuffix(c, bytesLineSeparator)
 
 	// Write
 	if _, err = o.Write(c); err != nil {

@@ -777,8 +777,8 @@ func (s Subtitles) WriteToTTML(o io.Writer, opts ...WriteToTTMLOption) (err erro
 		ttml.Styles = append(ttml.Styles, ttmlStyle)
 	}
 
-	// Add items
-	for _, item := range s.Items {
+	// Add items, SSA drawings are not text
+	for _, item := range s.withoutSSADrawings() {
 		// Init subtitle
 		var ttmlSubtitle = TTMLOutSubtitle{
 			Begin:                  TTMLOutDuration(item.StartAt),

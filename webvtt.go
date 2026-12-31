@@ -585,6 +585,9 @@ func (s Subtitles) WriteToWebVTT(o io.Writer) (err error) {
 		return
 	}
 
+	// SSA drawings are not text
+	s.Items = s.withoutSSADrawings()
+
 	// Add header
 	var c []byte
 	c = append(c, []byte("WEBVTT")...)

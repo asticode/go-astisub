@@ -182,3 +182,48 @@ Dialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,Hello {\i1}world{\i0}!`)))
 	assert.NoError(t, s.WriteToSSA(w))
 	assert.Contains(t, w.String(), `,Hello {\i1}world{\i0}!`)
 }
+
+func TestSSADrawingsAreNotWrittenAsText(t *testing.T) {
+	texts := []string{
+		`{\an7\p1}m 0 0 l 10 0 10 10{\p0}`,
+		`{\p1}m 1 1{\p0}Sign`,
+		`{\p4}m 2 2{\r}m 3 3{\c&HFF&}l 4 4\Nl 5 5{\p}\Nfirst\Nsecond{\pos(1,2)\pbo3}!`,
+	}
+	var d string
+	for _, text := range texts {
+		d += "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,," + text + "\n"
+	}
+	s, err := astisub.ReadFromSSA(bytes.NewReader([]byte("[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + d)))
+	assert.NoError(t, err)
+
+	// A cue holding only drawings is left out
+	w := &bytes.Buffer{}
+	assert.NoError(t, s.WriteToSRT(w))
+	assert.Equal(t, string(astisub.BytesBOM)+"1\n00:00:01,000 --> 00:00:02,000\nSign\n\n2\n00:00:01,000 --> 00:00:02,000\nfirst\nsecond!\n", w.String())
+	w.Reset()
+	assert.NoError(t, s.WriteToWebVTT(w))
+	assert.Equal(t, "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nSign\n\n2\n00:00:01.000 --> 00:00:02.000\nfirst\nsecond!\n", w.String())
+	for _, write := range []func() error{
+		func() error { return s.WriteToTTML(w) },
+		func() error { return s.WriteToSTL(w) },
+	} {
+		w.Reset()
+		assert.NoError(t, write())
+		assert.Contains(t, w.String(), "Sign")
+		assert.NotContains(t, w.String(), "m 1 1")
+		assert.NotContains(t, w.String(), "l 5 5")
+	}
+
+	// SSA keeps the drawings
+	w.Reset()
+	assert.NoError(t, s.WriteToSSA(w))
+	for _, text := range texts {
+		assert.Contains(t, w.String(), ","+text+"\n")
+	}
+
+	// Drawings only give an empty output
+	s.Items = s.Items[:1]
+	w.Reset()
+	assert.NoError(t, s.WriteToSRT(w))
+	assert.Equal(t, string(astisub.BytesBOM), w.String())
+}
