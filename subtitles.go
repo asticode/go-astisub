@@ -614,9 +614,6 @@ func (sa *StyleAttributes) propagateTTMLAttributes() {
 
 func (sa *StyleAttributes) propagateWebVTTAttributes() {
 	// copy relevant attrs to SRT ones
-	if sa.TTMLColor != nil {
-		sa.SRTColor = sa.TTMLColor
-	}
 	sa.SRTBold = sa.WebVTTBold
 	sa.SRTItalics = sa.WebVTTItalics
 	sa.SRTUnderline = sa.WebVTTUnderline
@@ -645,6 +642,11 @@ func (sa *StyleAttributes) propagateWebVTTAttributes() {
 				}
 			}
 		}
+	}
+
+	// Copy the foreground color after resolving the WebVTT classes.
+	if sa.TTMLColor != nil {
+		sa.SRTColor = sa.TTMLColor
 	}
 
 	// Handle WebVTT position and alignment conversion
