@@ -132,6 +132,32 @@ func TestIgnoreTimecodeStartOfProgramme(t *testing.T) {
 	assert.Equal(t, firstStart, s.Items[0].StartAt, "first start at 0")
 }
 
+func TestSTLWriteTimecodeStartOfProgramme(t *testing.T) {
+	// Timecodes of a programme starting at 10:00:00:00
+	s := astisub.NewSubtitles()
+	s.Metadata = &astisub.Metadata{Framerate: 25, STLTimecodeStartOfProgramme: 10 * time.Hour}
+	s.Items = []*astisub.Item{
+		{StartAt: time.Second, EndAt: 2 * time.Second, Lines: []astisub.Line{{Items: []astisub.LineItem{{Text: "1"}}}}},
+		{StartAt: 3 * time.Second, EndAt: 4 * time.Second, Lines: []astisub.Line{{Items: []astisub.LineItem{{Text: "2"}}}}},
+	}
+	w := &bytes.Buffer{}
+	assert.NoError(t, s.WriteToSTL(w))
+	b := w.Bytes()
+	assert.Equal(t, "10000000", string(b[256:264]), "timecode start of programme")
+	assert.Equal(t, "10000100", string(b[264:272]), "timecode first in cue")
+	assert.Equal(t, []byte{10, 0, 1, 0, 10, 0, 2, 0}, b[1024+5:1024+13], "timecodes of the first tti block")
+
+	// Times are the same once read
+	s2, err := astisub.ReadFromSTL(w, astisub.STLOptions{})
+	assert.NoError(t, err)
+	assert.Equal(t, 10*time.Hour, s2.Metadata.STLTimecodeStartOfProgramme)
+	assert.Len(t, s2.Items, 2)
+	for idx := range s.Items {
+		assert.Equal(t, s.Items[idx].StartAt, s2.Items[idx].StartAt)
+		assert.Equal(t, s.Items[idx].EndAt, s2.Items[idx].EndAt)
+	}
+}
+
 func TestTTMLToSTLGSIBlock(t *testing.T) {
 	// Test that TTML to STL conversion includes correct disk format code and display standard code
 	// This verifies the fix for the bug where "STL25.01" was missing from the GSI block
