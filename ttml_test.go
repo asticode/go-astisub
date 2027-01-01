@@ -2,6 +2,7 @@ package astisub_test
 
 import (
 	"bytes"
+	"encoding/xml"
 	"io/ioutil"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/asticode/go-astisub"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestTTML(t *testing.T) {
@@ -167,4 +169,35 @@ func TestTTMLDefaultRates(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, time.Second, s.Items[0].StartAt)
 	assert.Equal(t, 3*time.Second, s.Items[0].EndAt)
+}
+
+func TestTTMLItemLanguages(t *testing.T) {
+	const input = `<tt xmlns="http://www.w3.org/ns/ttml" xml:lang="en">
+		<body xml:lang="fr-CA">
+			<div xml:lang="eng"><p begin="0s" end="1s">Hello</p></div>
+			<div xml:lang="zho">
+				<p begin="1s" end="2s">你好</p>
+				<p begin="2s" end="3s" xml:lang="ja">こんにちは</p>
+				<p begin="3s" end="4s" xml:lang="">♪</p>
+			</div>
+			<div><p begin="4s" end="5s" xmlns:x="urn:example" x:lang="other">Bonjour</p></div>
+		</body>
+	</tt>`
+	s, err := astisub.ReadFromTTML(strings.NewReader(input))
+	require.NoError(t, err)
+	assert.Equal(t, astisub.LanguageEnglish, s.Metadata.Language)
+
+	var out bytes.Buffer
+	require.NoError(t, s.WriteToTTML(&out))
+	var doc struct {
+		Items []struct {
+			Lang *string `xml:"http://www.w3.org/XML/1998/namespace lang,attr"`
+		} `xml:"body>div>p"`
+	}
+	require.NoError(t, xml.Unmarshal(out.Bytes(), &doc))
+	want := []string{"eng", "zho", "ja", "", "fr-CA"}
+	require.Len(t, doc.Items, len(want))
+	for i, lang := range want {
+		assert.Equal(t, &lang, doc.Items[i].Lang, "paragraph %d", i)
+	}
 }
