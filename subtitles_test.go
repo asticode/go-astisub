@@ -97,6 +97,29 @@ func TestSubtitles_ForceDuration(t *testing.T) {
 	assert.Equal(t, 7*time.Second, s.Items[2].StartAt)
 }
 
+func TestSubtitles_DurationOverlappingItems(t *testing.T) {
+	// The last item does not end last
+	overlapping := func() *astisub.Subtitles {
+		s := astisub.NewSubtitles()
+		s.Items = []*astisub.Item{{EndAt: 10 * time.Second}, {StartAt: 2 * time.Second, EndAt: 4 * time.Second}}
+		return s
+	}
+	assert.Equal(t, 10*time.Second, overlapping().Duration())
+
+	// The longest item must be cut, and no dummy item is needed
+	s := overlapping()
+	s.ForceDuration(6*time.Second, true)
+	assert.Len(t, s.Items, 2)
+	assert.Equal(t, 6*time.Second, s.Items[0].EndAt)
+	assert.Equal(t, 4*time.Second, s.Items[1].EndAt)
+
+	// A dummy item must not be added before the end of the longest item
+	s = overlapping()
+	s.ForceDuration(12*time.Second, true)
+	assert.Len(t, s.Items, 3)
+	assert.Equal(t, 12*time.Second, s.Duration())
+}
+
 func TestSubtitles_FragmentOverlappingItems(t *testing.T) {
 	item := func(start, end time.Duration, text string) *astisub.Item {
 		return &astisub.Item{StartAt: start, EndAt: end, Lines: []astisub.Line{{Items: []astisub.LineItem{{Text: text}}}}}
