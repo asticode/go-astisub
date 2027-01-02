@@ -899,11 +899,14 @@ func (s *Subtitles) Add(d time.Duration) {
 }
 
 // Duration returns the subtitles duration
-func (s Subtitles) Duration() time.Duration {
-	if len(s.Items) == 0 {
-		return time.Duration(0)
+func (s Subtitles) Duration() (d time.Duration) {
+	// The last item is not necessarily the one that ends last (items can overlap)
+	for _, i := range s.Items {
+		if i.EndAt > d {
+			d = i.EndAt
+		}
 	}
-	return s.Items[len(s.Items)-1].EndAt
+	return
 }
 
 // ForceDuration updates the subtitles duration.
