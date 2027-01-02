@@ -331,6 +331,20 @@ Some subtitle text`
 	require.Len(t, s.Items, 0)
 }
 
+func TestWebVTTColorToSRT(t *testing.T) {
+	const in = `WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+<c.red>Red</c> and <c.blue.bg_yellow>blue</c> on <c.bg_cyan>cyan</c>
+`
+	s, err := astisub.ReadFromWebVTT(strings.NewReader(in))
+	require.NoError(t, err)
+
+	var out bytes.Buffer
+	require.NoError(t, s.WriteToSRT(&out))
+	assert.Contains(t, out.String(), `<font color="#ff0000">Red</font> and <font color="#0000ff">blue</font> on cyan`)
+}
+
 func TestWebVTTColorToTTML(t *testing.T) {
 	testData := `WEBVTT
 
