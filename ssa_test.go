@@ -170,9 +170,17 @@ func TestSSAStyleBoolFlags(t *testing.T) {
 		"Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, Strikeout, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
 	const footer = "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +
 		"Dialogue: 0,0:00:01.00,0:00:02.00,S,,0,0,0,,hi\n"
-	for name, flag := range map[string]string{"minus one": "-1", "one": "1", "zero": "0"} {
+	for name, c := range map[string]struct {
+		flag string
+		want bool
+	}{
+		"minus one":    {flag: "-1", want: true},
+		"one":          {flag: "1", want: true},
+		"zero":         {flag: "0", want: false},
+		"not a number": {flag: "test", want: false},
+	} {
 		t.Run(name, func(t *testing.T) {
-			want := flag != "0"
+			flag, want := c.flag, c.want
 			in := header + "Style: S,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000," +
 				flag + "," + flag + "," + flag + "," + flag + ",100,100,0,0,1,2,2,2,10,10,10,1\n" + footer
 			s, err := astisub.ReadFromSSA(strings.NewReader(in))
