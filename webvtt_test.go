@@ -491,6 +491,7 @@ func TestWebVTTBlockKeywordsInCueText(t *testing.T) {
 		"STYLE",          // STYLE block (exact)
 		"STYLEsomething", // STYLE block (HasPrefix, not exact)
 		"NOTE something", // comment block
+		"NOTE",           // comment block (exact)
 	} {
 		t.Run(line, func(t *testing.T) {
 			testData := "WEBVTT\n\n1\n00:01:00.000 --> 00:02:00.000\n" + line + "\n"
@@ -592,6 +593,40 @@ Hello
 	assert.Equal(t, []string{"a comment"}, s.Items[0].Comments)
 	require.Len(t, s.Items[0].Lines, 1)
 	assert.Equal(t, "Hello", s.Items[0].Lines[0].String())
+}
+
+func TestWebVTTCommentBlocks(t *testing.T) {
+	for name, tt := range map[string]struct {
+		give string
+		want []string
+	}{
+		"text on the next lines": {"NOTE\nfirst\nsecond\n", []string{"first", "second"}},
+		"tab before the text":    {"NOTE\tfirst\nsecond\n", []string{"first", "second"}},
+		"crlf":                   {"NOTE\r\nfirst\r\nsecond\r\n", []string{"first", "second"}},
+		"several blocks":         {"NOTE\nfirst\n\nNOTE second\n\nNOTE\nthird\n", []string{"first", "second", "third"}},
+		"number":                 {"NOTE\n12\n", []string{"12"}},
+		"NOTE inside a comment":  {"NOTE first\nNOTE\nsecond\n", []string{"first", "NOTE", "second"}},
+		"NOTE text in a comment": {"NOTE first\nNOTE second\n", []string{"first", "NOTE second"}},
+		"empty":                  {"NOTE\n", nil},
+		"not a comment":          {"NOTEBOOK\n", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, err := astisub.ReadFromWebVTT(strings.NewReader("WEBVTT\n\n" + tt.give + "\n00:01:00.000 --> 00:02:00.000\nHello\n"))
+			require.NoError(t, err)
+			require.Len(t, s.Items, 1)
+			assert.Equal(t, tt.want, s.Items[0].Comments)
+			assert.Equal(t, 0, s.Items[0].Index)
+			assert.Equal(t, "Hello", s.Items[0].String())
+
+			// Comments are still there once written and read again
+			b := &bytes.Buffer{}
+			require.NoError(t, s.WriteToWebVTT(b))
+			s, err = astisub.ReadFromWebVTT(b)
+			require.NoError(t, err)
+			require.Len(t, s.Items, 1)
+			assert.Equal(t, tt.want, s.Items[0].Comments)
+		})
+	}
 }
 
 func TestWebVTTSpaceOnlyLineInCue(t *testing.T) {
