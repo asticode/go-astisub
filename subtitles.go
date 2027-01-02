@@ -129,6 +129,9 @@ type Item struct {
 	Region      *Region
 	StartAt     time.Duration
 	Style       *Style
+	// TTMLLanguage overrides the document language with a raw xml:lang tag.
+	// Nil inherits the document language, while an empty tag clears it.
+	TTMLLanguage *string
 }
 
 // String implements the Stringer interface

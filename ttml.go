@@ -1,6 +1,7 @@
 package astisub
 
 import (
+	"cmp"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -48,16 +49,18 @@ type TTMLInBodyDiv struct {
 	Begin *TTMLInDuration `xml:"begin,attr,omitempty"`
 	End   *TTMLInDuration `xml:"end,attr,omitempty"`
 
-	Region string `xml:"region,attr,omitempty"`
-	Style  string `xml:"style,attr,omitempty"`
+	Lang   *string `xml:"http://www.w3.org/XML/1998/namespace lang,attr,omitempty"`
+	Region string  `xml:"region,attr,omitempty"`
+	Style  string  `xml:"style,attr,omitempty"`
 	TTMLInStyleAttributes
 }
 type TTMLInBody struct {
 	XMLName xml.Name        `xml:"body"`
 	Divs    []TTMLInBodyDiv `xml:"div"`
 
-	Region string `xml:"region,attr,omitempty"`
-	Style  string `xml:"style,attr,omitempty"`
+	Lang   *string `xml:"http://www.w3.org/XML/1998/namespace lang,attr,omitempty"`
+	Region string  `xml:"region,attr,omitempty"`
+	Style  string  `xml:"style,attr,omitempty"`
 	TTMLInStyleAttributes
 }
 
@@ -185,9 +188,10 @@ type TTMLInSubtitle struct {
 	ID       string          `xml:"id,attr,omitempty"`
 	// We must store inner XML temporarily here since there's no tag to describe both any tag and chardata
 	// Real unmarshal will be done manually afterwards
-	Items  string `xml:",innerxml"`
-	Region string `xml:"region,attr,omitempty"`
-	Style  string `xml:"style,attr,omitempty"`
+	Items  string  `xml:",innerxml"`
+	Lang   *string `xml:"http://www.w3.org/XML/1998/namespace lang,attr,omitempty"`
+	Region string  `xml:"region,attr,omitempty"`
+	Style  string  `xml:"style,attr,omitempty"`
 	TTMLInStyleAttributes
 }
 
@@ -475,6 +479,9 @@ func ReadFromTTML(i io.Reader) (o *Subtitles, err error) {
 				InlineStyle: itemInlineStyle,
 				StartAt:     ts.Begin.duration(),
 			}
+			if lang := cmp.Or(ts.Lang, div.Lang, ttml.Body.Lang); lang != nil {
+				s.TTMLLanguage = astikit.StrPtr(*lang)
+			}
 			if ts.End != nil {
 				s.EndAt = ts.End.duration()
 			} else {
@@ -674,6 +681,7 @@ type TTMLOutSubtitle struct {
 	Begin  TTMLOutDuration `xml:"begin,attr"`
 	End    TTMLOutDuration `xml:"end,attr"`
 	ID     string          `xml:"id,attr,omitempty"`
+	Lang   *string         `xml:"xml:lang,attr,omitempty"`
 	Items  []TTMLOutItem
 	Region string `xml:"region,attr,omitempty"`
 	Style  string `xml:"style,attr,omitempty"`
@@ -783,6 +791,7 @@ func (s Subtitles) WriteToTTML(o io.Writer, opts ...WriteToTTMLOption) (err erro
 		var ttmlSubtitle = TTMLOutSubtitle{
 			Begin:                  TTMLOutDuration(item.StartAt),
 			End:                    TTMLOutDuration(item.EndAt),
+			Lang:                   item.TTMLLanguage,
 			TTMLOutStyleAttributes: ttmlOutStyleAttributesFromStyleAttributes(item.InlineStyle),
 		}
 
