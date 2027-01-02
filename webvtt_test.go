@@ -606,6 +606,7 @@ func TestWebVTTCommentBlocks(t *testing.T) {
 		"several blocks":         {"NOTE\nfirst\n\nNOTE second\n\nNOTE\nthird\n", []string{"first", "second", "third"}},
 		"number":                 {"NOTE\n12\n", []string{"12"}},
 		"NOTE inside a comment":  {"NOTE first\nNOTE\nsecond\n", []string{"first", "NOTE", "second"}},
+		"NOTE text in a comment": {"NOTE first\nNOTE second\n", []string{"first", "NOTE second"}},
 		"empty":                  {"NOTE\n", nil},
 		"not a comment":          {"NOTEBOOK\n", nil},
 	} {
